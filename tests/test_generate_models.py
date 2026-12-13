@@ -3,6 +3,7 @@ import pytest
 from scripts.generate_models import (
     EnumSet,
     collect_enum_sets,
+    collect_inline_shapes,
     enum_member_name,
     load_spec,
     pascal,
@@ -216,3 +217,60 @@ def test_required_only_branches_are_ignored():
     }
     out = render_models(spec)
     assert "conid: int | None = None" in out
+
+
+def test_inline_shapes_named_from_operation_id():
+    spec = {
+        "paths": {
+            "/v1/api/fa/model/accounts-details": {
+                "post": {
+                    "operationId": "getAccountsInModel",
+                    "responses": {
+                        "200": {
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "properties": {"model": {"type": "string"}}
+                                    }
+                                }
+                            }
+                        }
+                    },
+                }
+            }
+        },
+        "components": {"schemas": {}},
+    }
+    shapes = collect_inline_shapes(spec)
+    assert "GetAccountsInModel" in shapes
+
+
+def test_inline_refs_are_skipped():
+    spec = {
+        "paths": {
+            "/x": {
+                "get": {
+                    "operationId": "getX",
+                    "responses": {
+                        "200": {
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/thing"}
+                                }
+                            }
+                        }
+                    },
+                }
+            }
+        },
+        "components": {"schemas": {"thing": {"properties": {}}}},
+    }
+    assert collect_inline_shapes(spec) == {}
+
+
+def test_swagger_check_covers_every_path_response():
+    shapes = collect_inline_shapes(load_spec("swagger.json"))
+    assert len(shapes) == 25
+    assert {"GetAccountsInModel", "GetConidsByExchange", "PostNewWatchlist"} <= set(
+        shapes
+    )

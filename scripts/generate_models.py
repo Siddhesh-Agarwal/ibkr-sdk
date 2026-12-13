@@ -4,12 +4,14 @@ Dev tool, not part of the published SDK. See
 docs/superpowers/specs/2026-12-13-unified-model-schema-design.md.
 """
 
+import argparse
 import ast
 import json
 import keyword
 import re
 import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -542,3 +544,116 @@ def render_models(spec: dict, all_optional: bool = False) -> str:
 def write_schema(spec: dict, out: str, all_optional: bool = False) -> None:
     Path(out).write_text(render_models(spec, all_optional))
     normalize(out)
+
+
+def collect_inline_shapes(spec: dict) -> dict[str, dict]:
+    shapes: dict[str, dict] = {}
+    for path in sorted(spec.get("paths") or {}):
+        for method in sorted(spec["paths"][path], key=str):
+            method_name = str(method)
+            operation = spec["paths"][path][method]
+            if not isinstance(operation, dict):
+                continue
+            for code in sorted(operation.get("responses") or {}, key=str):
+                if not str(code).startswith("2"):
+                    continue
+                for media in (
+                    operation["responses"][code].get("content") or {}
+                ).values():
+                    schema = media.get("schema") or {}
+                    if "$ref" in schema:
+                        continue
+                    if not _needs_model(schema):
+                        continue
+                    name = pascal(
+                        operation.get("operationId")
+                        or f"{method} {path.replace('/', ' ')}"
+                    )
+                    if name in shapes:
+                        name = f"{name}{pascal(method_name)}"
+                    shapes[name] = schema
+    return shapes
+
+
+def _needs_model(schema: dict) -> bool:
+    if isinstance(schema.get("properties"), dict) and schema["properties"]:
+        return True
+    items = schema.get("items")
+    return (
+        schema.get("type") == "array"
+        and isinstance(items, dict)
+        and "$ref" not in items
+        and isinstance(items.get("properties"), dict)
+        and bool(items["properties"])
+    )
+
+
+def merged_spec(spec: dict) -> dict:
+    merged = json.loads(json.dumps(spec))
+    for name, schema in collect_inline_shapes(spec).items():
+        merged["components"]["schemas"].setdefault(name, schema)
+    return merged
+
+
+def _render_pair(spec_path: str, all_optional: bool) -> tuple[str, str]:
+    merged = merged_spec(load_spec(spec_path))
+    sets = collect_enum_sets(merged)
+    names = assign_enum_names(sets, _seed_names(), _name_candidates(merged))
+    return render_enums(sets, names), render_models(merged, all_optional)
+
+
+def _normalized_copy(text: str) -> str:
+    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as handle:
+        handle.write(text)
+        temp = handle.name
+    try:
+        normalize(temp)
+        return Path(temp).read_text()
+    finally:
+        Path(temp).unlink(missing_ok=True)
+
+
+def write_all(
+    spec_path: str,
+    enums_out: str,
+    schema_out: str,
+    all_optional: bool = False,
+) -> None:
+    enums_text, schema_text = _render_pair(spec_path, all_optional)
+    Path(enums_out).write_text(enums_text)
+    normalize(enums_out)
+    Path(schema_out).write_text(schema_text)
+    normalize(schema_out)
+
+
+def check_all(
+    spec_path: str,
+    enums_out: str,
+    schema_out: str,
+    all_optional: bool = False,
+) -> bool:
+    enums_text, schema_text = _render_pair(spec_path, all_optional)
+    return _normalized_copy(enums_text) == Path(enums_out).read_text() and (
+        _normalized_copy(schema_text) == Path(schema_out).read_text()
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--spec", default="swagger.json")
+    parser.add_argument("--enums-out", default="ibkr/models/enums.py")
+    parser.add_argument("--schema-out", default="ibkr/models/schema.py")
+    parser.add_argument("--all-optional", action="store_true")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args(argv)
+    if args.check:
+        ok = check_all(args.spec, args.enums_out, args.schema_out, args.all_optional)
+        print("models up to date" if ok else "models out of date")
+        return 0 if ok else 1
+    write_all(args.spec, args.enums_out, args.schema_out, args.all_optional)
+    print(f"wrote {args.enums_out} and {args.schema_out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

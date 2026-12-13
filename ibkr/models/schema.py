@@ -5400,6 +5400,18 @@ class CategoryTreeResponse(BaseModel):
     categories: CategoryTreeResponseCategories | None = None
 
 
+class CloseAllMdStreams(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    unsubscribed: bool | None = None
+
+
+class CloseMdStream(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    success: bool | None = None
+
+
 class ComboPositionResponseItemLegsItem(BaseModel):
     model_config = {"populate_by_name": True}
 
@@ -5755,6 +5767,12 @@ class Country(BaseModel):
     disabled: bool | None = None
 
 
+class CreateAllocationGroup(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    success: bool | None = None
+
+
 class CreateBrowserSessionRequest(BaseModel):
     model_config = {"populate_by_name": True}
 
@@ -5804,6 +5822,12 @@ class CurrencyPairsValueItem(BaseModel):
 
 
 CurrencyPairs: TypeAlias = dict[str, list[CurrencyPairsValueItem]]
+
+
+class DeleteAllocationGroup(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    success: bool | None = None
 
 
 class DeleteBankInstruction(BaseModel):
@@ -6658,6 +6682,44 @@ class FyiVT(BaseModel):
     t: int | None = Field(default=None, alias="T")
 
 
+class GetAccountsInModelAccountInfoListItem(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    account: str | None = None
+
+    account_imbalance: str | None = Field(default=None, alias="accountImbalance")
+
+    alias: str | None = None
+
+    base_ccy_account: str | None = Field(default=None, alias="baseCcyAccount")
+
+    cost_basis: str | None = Field(default=None, alias="costBasis")
+
+    exchange_rate: float | None = Field(default=None, alias="exchangeRate")
+
+    nlv: str | None = None
+
+    num_instruments_outside_range: (
+        int
+    ) | None = Field(default=None, alias="numInstrumentsOutsideRange")
+
+    unrealized_pn_l: str | None = Field(default=None, alias="unrealizedPnL")
+
+
+class GetAccountsInModel(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    account_info_list: list[GetAccountsInModelAccountInfoListItem] = Field(
+        default_factory=list, alias="accountInfoList"
+    )
+
+    base_ccy_master: str | None = Field(default=None, alias="baseCcyMaster")
+
+    model: str | None = None
+
+    req_id: int | None = Field(default=None, alias="reqID")
+
+
 class GetAvailableStmtDatesResponse(BaseModel):
     model_config = {"populate_by_name": True}
 
@@ -6690,6 +6752,33 @@ class GetBrokerListResponse(BaseModel):
     instruction_type: str = Field(alias="instructionType")
 
     brokers: list[str] = Field(default_factory=list)
+
+
+class GetConidsByExchangeItem(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    ticker: str | None = None
+
+    conid: int | None = None
+
+    exchange: str | None = None
+
+
+GetConidsByExchange: TypeAlias = list[GetConidsByExchangeItem]
+
+
+class GetContractStrikes(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    call: list[float] = Field(default_factory=list)
+
+    put: list[float] = Field(default_factory=list)
+
+
+class GetExchangeRates(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    rate: float | None = None
 
 
 class GetInvestedAccountsSummaryAccountListItem(BaseModel):
@@ -6786,6 +6875,12 @@ class GetStatementsResponse(BaseModel):
     model_config = {"populate_by_name": True}
 
     data: GetStatementsResponseData | None = None
+
+
+class GetUnreadFyis(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    bn: int | None = Field(default=None, alias="BN")
 
 
 class IndividualPositionDisplayRuleDisplayRuleStepItem(BaseModel):
@@ -7037,6 +7132,22 @@ class InvalidArgument(BaseModel):
     field: str
 
     description: str | None = None
+
+
+class InvalidatePositionCache(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    message: str | None = None
+
+
+class IsFullMaster(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    is_full_master: bool | None = Field(default=None, alias="isFullMaster")
+
+    req_id: int | None = Field(default=None, alias="reqID")
+
+    subscription_status: int | None = Field(default=None, alias="subscriptionStatus")
 
 
 class IsaTransferInstruction(BaseModel):
@@ -7669,6 +7780,12 @@ class LoginMessageResponse(BaseModel):
     ) | None = Field(default=None, alias="loginMessagePresent")
 
 
+class Logout(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    status: bool | None = None
+
+
 class MasterListEntry(BaseModel):
     model_config = {"populate_by_name": True}
 
@@ -7896,6 +8013,12 @@ class ModelSummaryResponse(BaseModel):
     req_id: int | None = Field(default=None, alias="reqID")
 
     subscription_status: int | None = Field(default=None, alias="subscriptionStatus")
+
+
+class ModifyAllocationGroup(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    success: bool | None = None
 
 
 class NoSuchInstructionResponse(BaseModel):
@@ -8890,6 +9013,20 @@ class PortfolioSummaryValue(BaseModel):
     value: str | None = None
 
 
+class PostNewWatchlist(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    id: str | None = None
+
+    hash: str | None = None
+
+    name: str | None = None
+
+    read_only: bool | None = Field(default=None, alias="readOnly")
+
+    instruments: list[Any] = Field(default_factory=list)
+
+
 class PredefinedDestinationInstructionFinancialInstitution(BaseModel):
     model_config = {"populate_by_name": True}
 
@@ -9364,6 +9501,32 @@ class RegistrationTasksResponse(BaseModel):
     )
 
 
+class ReqAccessToken(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    is_true: bool | None = None
+
+    oauth_token: str | None = None
+
+    oauth_token_secret: str | None = None
+
+
+class ReqLiveSessionToken(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    diffie_hellman_challenge: str | None = None
+
+    live_session_token_signature: str | None = None
+
+    live_session_token_expiration: int | None = None
+
+
+class ReqTempToken(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    oauth_token: str | None = None
+
+
 class RequestDetail(BaseModel):
     model_config = {"populate_by_name": True}
 
@@ -9458,6 +9621,12 @@ class RequiredFormsResponse(BaseModel):
     has_error: bool | None = Field(default=None, alias="hasError")
 
     error_description: str | None = Field(default=None, alias="errorDescription")
+
+
+class ResetOrderSuppression(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    status: str | None = None
 
 
 class ResponseFileResponse(BaseModel):
@@ -9666,6 +9835,40 @@ class SetAccountResponse(BaseModel):
     set: bool | None = None
 
     acct_id: str | None = Field(default=None, alias="acctId")
+
+
+class SetAccountinvestmentInModel(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    req_id: str | None = Field(default=None, alias="reqID")
+
+    subscription_status: int | None = Field(default=None, alias="subscriptionStatus")
+
+
+class SetAllocationPreset(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    success: bool | None = None
+
+
+class SetModelPresets(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    error: str | None = None
+
+    req_id: int | None = Field(default=None, alias="reqID")
+
+    subscription_status: int | None = Field(default=None, alias="subscriptionStatus")
+
+    success: bool | None = None
+
+
+class SetModelTargetPositions(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    req_id: int | None = Field(default=None, alias="reqID")
+
+    success: bool | None = None
 
 
 class SignatureAndOwnersApplicant(BaseModel):
@@ -9907,6 +10110,33 @@ class Subaccounts2Response(BaseModel):
     metadata: Subaccounts2ResponseMetadata | None = None
 
     subaccounts: list[AccountAttributes] = Field(default_factory=list)
+
+
+class SubmitModelOrders(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    req_id: int | None = Field(default=None, alias="reqID")
+
+    success: bool | None = None
+
+
+class SubmitModelPortfolioOrderItem(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    order_id: str | None = None
+
+    order_status: str | None = None
+
+    encrypt_message: str | None = None
+
+    id: str | None = None
+
+    message: list[str] = Field(default_factory=list)
+
+    is_suspended: bool | None = Field(default=None, alias="isSuspended")
+
+
+SubmitModelPortfolioOrder: TypeAlias = list[SubmitModelPortfolioOrderItem]
 
 
 class SuccessfulTickleResponseHmds(BaseModel):
@@ -10173,6 +10403,12 @@ class SummaryOfAccountMarginResponse(BaseModel):
     commodities: SummaryOfAccountMarginResponseCommodities | None = None
 
     securities: SummaryOfAccountMarginResponseSecurities | None = None
+
+
+class SuppressOrderReplies(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    status: str | None = None
 
 
 class SynchronousInstructionResponse(InstructionResponse):
@@ -11123,6 +11359,8 @@ __all__ = [
     "ChangeFinancialInformation",
     "ChangeMarginType",
     "CheckDetails",
+    "CloseAllMdStreams",
+    "CloseMdStream",
     "ComboPositionResponse",
     "ComboPositionResponseItem",
     "ComboPositionResponseItemLegsItem",
@@ -11140,6 +11378,7 @@ __all__ = [
     "ContractRulesOrderDefaultsLMT",
     "ContractRulesTifDefaults",
     "Country",
+    "CreateAllocationGroup",
     "CreateBrowserSessionRequest",
     "CreateBrowserSessionResponse",
     "CreateSessionRequest",
@@ -11151,6 +11390,7 @@ __all__ = [
     "Customer",
     "DVPInstruction",
     "DayQuantityLimit",
+    "DeleteAllocationGroup",
     "DeleteBankInstruction",
     "DeleteEntity",
     "DeleteRelationship",
@@ -11227,17 +11467,24 @@ __all__ = [
     "FyiSettings",
     "FyiSettingsItem",
     "FyiVT",
+    "GetAccountsInModel",
+    "GetAccountsInModelAccountInfoListItem",
     "GetAvailableStmtDatesResponse",
     "GetAvailableTaxFormsResponse",
     "GetAvailableTradeConfirmationDatesResponse",
     "GetAvailableTradeConfirmationDatesResponseData",
     "GetBrokerListResponse",
+    "GetConidsByExchange",
+    "GetConidsByExchangeItem",
+    "GetContractStrikes",
+    "GetExchangeRates",
     "GetInvestedAccountsSummary",
     "GetInvestedAccountsSummaryAccountListItem",
     "GetParticipatingListResponse",
     "GetParticipatingListResponseParticipatingBanksItem",
     "GetStatementsResponse",
     "GetStatementsResponseData",
+    "GetUnreadFyis",
     "HighWaterMarkConfigurationType",
     "HighWaterMarkType",
     "IRABeneficiariesType",
@@ -11273,6 +11520,8 @@ __all__ = [
     "InternalServerErrorResponse",
     "InvalidAccessTokenResponse",
     "InvalidArgument",
+    "InvalidatePositionCache",
+    "IsFullMaster",
     "IsaTransferInstruction",
     "IserverHistoryBidAskResponse",
     "IserverHistoryLastResponse",
@@ -11308,6 +11557,7 @@ __all__ = [
     "LoginMessage",
     "LoginMessageRequest",
     "LoginMessageResponse",
+    "Logout",
     "ManageMarketDataSubscriptions",
     "ManagingOwner",
     "MarkupStaircaseType",
@@ -11324,6 +11574,7 @@ __all__ = [
     "ModelPositionResponsePositionListItem",
     "ModelPresetsResponse",
     "ModelSummaryResponse",
+    "ModifyAllocationGroup",
     "NAVRangeType",
     "NoSuchInstructionResponse",
     "NoSuchInstructionSetResponse",
@@ -11389,6 +11640,7 @@ __all__ = [
     "PortfolioAllocationsSector",
     "PortfolioSummary",
     "PortfolioSummaryValue",
+    "PostNewWatchlist",
     "PredefinedDestinationInstruction",
     "PredefinedDestinationInstructionFinancialInstitution",
     "Presets",
@@ -11451,6 +11703,9 @@ __all__ = [
     "ReopenAccount",
     "RepDetail",
     "RepresentativeDetail",
+    "ReqAccessToken",
+    "ReqLiveSessionToken",
+    "ReqTempToken",
     "RequestDetail",
     "RequestDetailsRequest",
     "RequestDetailsResponse",
@@ -11458,6 +11713,7 @@ __all__ = [
     "RequiredFormsRequest",
     "RequiredFormsResponse",
     "ResetAbandonedAccount",
+    "ResetOrderSuppression",
     "ResidenceAddress",
     "ResponseFileResponse",
     "RestrictionDetailsResponse",
@@ -11480,6 +11736,10 @@ __all__ = [
     "SelfRegulatedMembershipType",
     "Service",
     "SetAccountResponse",
+    "SetAccountinvestmentInModel",
+    "SetAllocationPreset",
+    "SetModelPresets",
+    "SetModelTargetPositions",
     "SignatureAndOwners",
     "SignatureAndOwnersApplicant",
     "SignedJwtEchoRequest",
@@ -11507,6 +11767,9 @@ __all__ = [
     "SubAccountsAccountsItemDataItem",
     "Subaccounts2Response",
     "Subaccounts2ResponseMetadata",
+    "SubmitModelOrders",
+    "SubmitModelPortfolioOrder",
+    "SubmitModelPortfolioOrderItem",
     "SuccessfulTickleResponse",
     "SuccessfulTickleResponseHmds",
     "SuccessfulTickleResponseIserver",
@@ -11521,6 +11784,7 @@ __all__ = [
     "SummaryOfAccountMarginResponseCryptoAtPaxos",
     "SummaryOfAccountMarginResponseSecurities",
     "SummaryOfAccountMarginResponseTotal",
+    "SuppressOrderReplies",
     "SynchronousInstructionResponse",
     "Task",
     "TaskAction",
