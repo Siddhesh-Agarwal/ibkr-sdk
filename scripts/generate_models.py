@@ -8,6 +8,8 @@ import ast
 import json
 import keyword
 import re
+import shutil
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -235,7 +237,308 @@ def render_enums(
     )
 
 
+def normalize(path: str) -> None:
+    """Apply the repo's ruff fixes so generated output is lint-clean."""
+    ruff = shutil.which("ruff")
+    if not ruff:
+        return
+    for args in (["check", "--fix", "--quiet"], ["format", "--quiet"]):
+        subprocess.run([ruff, *args, path], check=False, capture_output=True)
+    target = Path(path)
+    lines = target.read_text().splitlines()
+    patched = [
+        line if len(line) <= 88 or "noqa" in line else f"{line}  # noqa: E501"
+        for line in lines
+    ]
+    if patched != lines:
+        target.write_text("\n".join(patched) + "\n")
+
+
 def write_enums(spec: dict, out: str) -> None:
     sets = collect_enum_sets(spec)
     names = assign_enum_names(sets, _seed_names(), _name_candidates(spec))
     Path(out).write_text(render_enums(sets, names))
+    normalize(out)
+
+
+def _enum_items(spec: dict) -> list[tuple[dict, str, str, tuple]]:
+    found: list[tuple[dict, str, str, tuple]] = []
+    _collect_enum_nodes(spec, found)
+    return found
+
+
+def _collect_enum_nodes(spec: dict, found: list) -> None:
+    for name in sorted(spec["components"]["schemas"]):
+        _walk_nodes(spec["components"]["schemas"][name], name, "", found)
+
+
+def _walk_nodes(node, parent: str, prop: str, found: list) -> None:
+    if isinstance(node, dict):
+        values = node.get("enum")
+        if isinstance(values, list) and values:
+            found.append((node, parent, prop, tuple(values)))
+        props = node.get("properties")
+        if isinstance(props, dict):
+            for name, sub in props.items():
+                _walk_nodes(sub, parent, name, found)
+        for key in ("items", "additionalProperties"):
+            if key in node:
+                _walk_nodes(node[key], parent, prop, found)
+        for key in ("allOf", "oneOf", "anyOf"):
+            if isinstance(node.get(key), list):
+                for sub in node[key]:
+                    _walk_nodes(sub, parent, prop, found)
+
+
+class RenderCtx:
+    def __init__(self, spec: dict, all_optional: bool = False) -> None:
+        self.spec = spec
+        self.all_optional = all_optional
+        self.models: dict[str, dict] = {}
+        self.key_names: dict[str, str] = {}
+        self.bases: dict[str, str] = {}
+        self.extracted: set[str] = set()
+        self.enums: dict[int, str] = {}
+        self.used_enums: set[str] = set()
+        self.deps: dict[str, set[str]] = {}
+        self.current: str = ""
+        self._extract_cache: dict[int, str] = {}
+
+    def add_dep(self, name: str) -> None:
+        if self.current and name in self.models:
+            self.deps.setdefault(self.current, set()).add(name)
+
+    def extract(self, node: dict, parent: str, prop: str) -> str:
+        key = id(node)
+        if key in self._extract_cache:
+            return self._extract_cache[key]
+        suffix = pascal(prop) if prop else "Item"
+        name = f"{parent}{suffix}" if parent else suffix
+        base = 2
+        unique = name
+        while unique in self.models or unique in self.extracted:
+            unique = f"{name}{base}"
+            base += 1
+        self._extract_cache[key] = unique
+        self.extracted.add(unique)
+        self.models[unique] = node
+        self.bases.pop(unique, None)
+        return unique
+
+
+def _enum_lookup(ctx: RenderCtx) -> dict[int, str]:
+    sets = collect_enum_sets(ctx.spec)
+    names = assign_enum_names(sets, _seed_names(), _name_candidates(ctx.spec))
+    lookup: dict[int, str] = {}
+    for node, parent, prop, values in _enum_items(ctx.spec):
+        enum_set = EnumSet(values, _is_int(values))
+        if enum_set in names:
+            lookup[id(node)] = names[enum_set]
+    return lookup
+
+
+def _is_int(values: tuple) -> bool:
+    return all(isinstance(v, int) and not isinstance(v, bool) for v in values)
+
+
+def py_type(  # noqa: PLR0911, PLR0912
+    schema: dict, ctx: RenderCtx, class_name: str, prop_name: str
+) -> str:
+    if "$ref" in schema:
+        target = schema["$ref"].split("/")[-1]
+        name = ctx.key_names.get(target, pascal(target))
+        ctx.add_dep(name)
+        return name
+    if id(schema) in ctx.enums:
+        name = ctx.enums[id(schema)]
+        ctx.used_enums.add(name)
+        return name
+    kind = schema.get("type")
+    if kind == "array":
+        items = schema.get("items") or {}
+        item_prop = f"{prop_name}Item" if prop_name else "Item"
+        return f"list[{py_type(items, ctx, class_name, item_prop)}]"
+    if kind == "boolean":
+        return "bool"
+    if kind == "integer":
+        return "int"
+    if kind == "number":
+        return "float"
+    if kind == "string":
+        return "str"
+    props = schema.get("properties")
+    if isinstance(props, dict) and props:
+        name = ctx.extract(schema, class_name, prop_name)
+        ctx.add_dep(name)
+        return name
+    branches = schema.get("oneOf") or schema.get("anyOf")
+    if isinstance(branches, list):
+        types: list[str] = []
+        for branch in branches:
+            if set(branch) <= {"required"}:
+                continue
+            rendered = py_type(branch, ctx, class_name, prop_name)
+            if rendered not in types:
+                types.append(rendered)
+        return " | ".join(types) if types else "Any"
+    if kind == "object":
+        additional = schema.get("additionalProperties")
+        if isinstance(additional, dict) and additional:
+            value_prop = f"{prop_name}Value" if prop_name else "Value"
+            return f"dict[str, {py_type(additional, ctx, class_name, value_prop)}]"
+        return "dict[str, Any]"
+    return "Any"
+
+
+def _emit(name: str, type_str: str, tail: str) -> str:
+    line = f"    {name}: {type_str}{tail}"
+    if len(line) <= 88 and name not in {"l", "I", "O"}:
+        return line
+    if len(line) <= 84 and name in {"l", "I", "O"}:
+        return f"{line}  # noqa: E741"
+    wrapped = f"    {name}: (\n        {type_str}\n    ){tail}"
+    if any(len(part) > 88 for part in wrapped.splitlines()):
+        wrapped = f"{wrapped}  # noqa: E501"
+    return wrapped
+
+
+def _field_line(ctx: RenderCtx, prop: str, schema: dict, required: bool) -> str:
+    name = snake(prop)
+    alias = "" if name == prop else f', alias="{prop}"'
+    type_str = py_type(schema, ctx, ctx.current, prop)
+    if type_str.startswith("list["):
+        return _emit(name, type_str, f" = Field(default_factory=list{alias})")
+    if type_str.startswith("dict["):
+        return _emit(name, type_str, f" = Field(default_factory=dict{alias})")
+    if required and not ctx.all_optional:
+        if alias:
+            return _emit(name, type_str, f' = Field(alias="{prop}")')
+        return _emit(name, type_str, "")
+    if alias:
+        return _emit(name, type_str, f" | None = Field(default=None{alias})")
+    return _emit(name, type_str, " | None = None")
+
+
+def _render_class(ctx: RenderCtx, name: str, schema: dict) -> str | None:
+    base = ctx.bases.get(name)
+    if base:
+        ctx.add_dep(base)
+    props: dict = {}
+    required: set[str] = set()
+    all_of = schema.get("allOf")
+    if isinstance(all_of, list) and base is None and not schema.get("properties"):
+        for branch in all_of:
+            if "$ref" in branch:
+                continue
+            props.update(branch.get("properties") or {})
+            required.update(branch.get("required") or [])
+    body_props = schema.get("properties")
+    if isinstance(body_props, dict):
+        props.update(body_props)
+    if not props and base is None and schema.get("type") != "object":
+        return None
+    required.update(schema.get("required") or [])
+    lines = []
+    if base is None:
+        lines.append('    model_config = {"populate_by_name": True}')
+    for prop, sub in props.items():
+        line = _field_line(ctx, prop, sub, prop in required)
+        if lines:
+            lines.append("")
+        lines.append(line)
+    head = f"class {name}({base}):" if base else f"class {name}(BaseModel):"
+    if not lines:
+        lines = ['    model_config = {"populate_by_name": True}']
+    return head + "\n" + "\n".join(lines) + "\n"
+
+
+def _render_alias(ctx: RenderCtx, name: str, schema: dict) -> str:
+    type_str = py_type(schema, ctx, name, "")
+    return f"{name}: TypeAlias = {type_str}\n"
+
+
+def _prepare(ctx: RenderCtx) -> list[str]:
+    schemas = ctx.spec["components"]["schemas"]
+    for key in sorted(schemas):
+        name = pascal(key)
+        suffix = 2
+        while name in ctx.models:
+            name = f"{pascal(key)}{suffix}"
+            suffix += 1
+        ctx.key_names[key] = name
+        ctx.models[name] = schemas[key]
+    for key in sorted(schemas):
+        name = ctx.key_names[key]
+        all_of = schemas[key].get("allOf")
+        if isinstance(all_of, list) and all_of and "$ref" in all_of[0]:
+            base_key = all_of[0]["$ref"].split("/")[-1]
+            base = ctx.key_names.get(base_key, pascal(base_key))
+            if base != name:
+                ctx.bases[name] = base
+    return list(ctx.models)
+
+
+def _topo_order(ctx: RenderCtx, names: list[str]) -> list[str]:
+    order: list[str] = []
+    seen: set[str] = set()
+
+    def visit(name: str) -> None:
+        if name in seen:
+            return
+        seen.add(name)
+        for dep in sorted(ctx.deps.get(name, ())):
+            if dep != name:
+                visit(dep)
+        order.append(name)
+
+    for name in sorted(names):
+        visit(name)
+    return order
+
+
+def render_models(spec: dict, all_optional: bool = False) -> str:
+    ctx = RenderCtx(spec, all_optional)
+    ctx.enums = _enum_lookup(ctx)
+    _prepare(ctx)
+    bodies: dict[str, str] = {}
+    while True:
+        pending = [name for name in ctx.models if name not in bodies]
+        if not pending:
+            break
+        for name in pending:
+            ctx.current = name
+            schema = ctx.models[name]
+            if isinstance(schema.get("allOf"), list) and not schema.get("properties"):
+                body = _render_class(ctx, name, schema)
+                body = body or _render_alias(ctx, name, schema)
+            elif isinstance(schema.get("properties"), dict) or (
+                schema.get("type") == "object"
+                and "additionalProperties" not in schema
+                and not schema.get("enum")
+            ):
+                body = _render_class(ctx, name, schema) or _render_alias(
+                    ctx, name, schema
+                )
+            else:
+                body = _render_alias(ctx, name, schema)
+            bodies[name] = body
+    ordered = _topo_order(ctx, list(bodies))
+    rendered = "".join(f"\n\n{bodies[name]}" for name in ordered)
+    imports = ", ".join(sorted(ctx.used_enums))
+    enum_import = (
+        f"\nfrom ibkr.models.enums import (\n    {imports},\n)\n" if imports else ""
+    )
+    exports = ", ".join(json.dumps(name) for name in sorted(bodies, key=_natural_key))
+    return (
+        "# Generated by scripts/generate_models.py. Do not edit by hand.\n"
+        "from __future__ import annotations\n\n"
+        "from typing import Any, TypeAlias\n\n"
+        "from pydantic import BaseModel, Field\n"
+        f"{enum_import}"
+        f"{rendered}\n\n__all__ = [{exports}]\n"
+    )
+
+
+def write_schema(spec: dict, out: str, all_optional: bool = False) -> None:
+    Path(out).write_text(render_models(spec, all_optional))
+    normalize(out)

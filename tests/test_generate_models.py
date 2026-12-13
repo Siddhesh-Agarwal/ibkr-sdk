@@ -1,6 +1,15 @@
 import pytest
 
-from scripts.generate_models import enum_member_name, load_spec, pascal, snake
+from scripts.generate_models import (
+    EnumSet,
+    collect_enum_sets,
+    enum_member_name,
+    load_spec,
+    pascal,
+    render_enums,
+    render_models,
+    snake,
+)
 
 
 @pytest.mark.parametrize(
@@ -62,13 +71,6 @@ def test_load_spec_reads_schema_keys():
     assert len(spec["components"]["schemas"]) == 453
 
 
-from scripts.generate_models import (  # noqa: E402
-    EnumSet,
-    collect_enum_sets,
-    render_enums,
-)
-
-
 def test_collect_dedupes_identical_value_sets():
     spec = {
         "components": {
@@ -124,3 +126,93 @@ def test_render_enums_emits_permissive_bases():
     assert "class KindEnum(IBKREnum):" in rendered
     assert "class FlagEnum(IBKRIntEnum):" in rendered
     assert 'X = "X"' in rendered
+
+
+def test_non_object_schemas_become_type_aliases():
+    spec = {
+        "components": {
+            "schemas": {
+                "thing": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {"conid": {"type": "integer"}},
+                    },
+                },
+                "ledger": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "object",
+                        "properties": {"cashbalance": {"type": "number"}},
+                    },
+                },
+                "either": {"oneOf": [{"$ref": "#/components/schemas/thing"}]},
+            }
+        }
+    }
+    out = render_models(spec)
+    assert "Thing: TypeAlias = list[ThingItem]" in out
+    assert "class ThingItem(BaseModel):" in out
+    assert "Ledger: TypeAlias = dict[str, LedgerValue]" in out
+    assert "class LedgerValue(BaseModel):" in out
+    assert "Either: TypeAlias = Thing" in out
+
+
+def test_inline_property_objects_are_extracted():
+    spec = {
+        "components": {
+            "schemas": {
+                "parent": {
+                    "properties": {
+                        "orders": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {"orderId": {"type": "integer"}},
+                            },
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out = render_models(spec)
+    assert "class ParentOrdersItem(BaseModel):" in out
+    assert "orders: list[ParentOrdersItem]" in out
+
+
+def test_all_of_with_leading_ref_becomes_inheritance():
+    spec = {
+        "components": {
+            "schemas": {
+                "base": {"properties": {"gender": {"type": "string"}}},
+                "child": {
+                    "allOf": [
+                        {"$ref": "#/components/schemas/base"},
+                        {"properties": {"w9": {"type": "string"}}},
+                    ]
+                },
+            }
+        }
+    }
+    out = render_models(spec)
+    assert "class Child(Base):" in out
+
+
+def test_required_only_branches_are_ignored():
+    spec = {
+        "components": {
+            "schemas": {
+                "snap": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {"conid": {"type": "integer"}},
+                        "anyOf": [{"required": ["conid"]}],
+                    },
+                },
+            }
+        }
+    }
+    out = render_models(spec)
+    assert "conid: int | None = None" in out
