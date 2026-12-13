@@ -285,3 +285,124 @@ class TestClientErrorHandling:
         with pytest.raises(IBKRAPIError) as exc_info:
             client.marketdata.snapshot([999999])
         assert exc_info.value.status == HTTPStatus.BAD_REQUEST
+
+
+class TestContractAPI:
+    @responses.activate
+    def test_search(self):
+        responses.add(
+            responses.POST,
+            "https://api.ibkr.com/v1/api/iserver/secdef/search",
+            json=[
+                {"conid": "265598", "companyHeader": "APPLE INC", "symbol": "AAPL"},
+                {"conid": "272093", "companyHeader": "ALPHABET INC", "symbol": "GOOGL"},
+            ],
+            status=HTTPStatus.OK,
+        )
+        client = IBKRClient()
+        results = client.contract.search("AAPL")
+        assert len(results) == 2
+        assert results[0].conid == "265598"
+        assert results[0].company_header == "APPLE INC"
+
+    @responses.activate
+    def test_info(self):
+        responses.add(
+            responses.GET,
+            "https://api.ibkr.com/v1/api/iserver/contract/265598/info",
+            json={"con_id": 265598, "symbol": "AAPL", "instrument_type": "STK"},
+            status=HTTPStatus.OK,
+        )
+        client = IBKRClient()
+        contract = client.contract.info(265598)
+        assert contract.con_id == 265598
+        assert contract.symbol == "AAPL"
+
+
+class TestScannerAPI:
+    @responses.activate
+    def test_params(self):
+        responses.add(
+            responses.GET,
+            "https://api.ibkr.com/v1/api/iserver/scanner/params",
+            json={"scan_type_list": [{"display_name": "Top % Gainers"}]},
+            status=HTTPStatus.OK,
+        )
+        client = IBKRClient()
+        params = client.scanner.params()
+        assert params.scan_type_list[0].display_name == "Top % Gainers"
+
+    @responses.activate
+    def test_run(self):
+        responses.add(
+            responses.POST,
+            "https://api.ibkr.com/v1/api/iserver/scanner/run",
+            json={
+                "contracts": [{"server_id": "1", "symbol": "AAPL", "con_id": 265598}],
+                "scan_data_column_name": "Top % Gainers",
+            },
+            status=HTTPStatus.OK,
+        )
+        client = IBKRClient()
+        result = client.scanner.run({"instrument": "STK"})
+        assert result.scan_data_column_name == "Top % Gainers"
+        assert result.contracts[0].server_id == "1"
+
+
+class TestFAAPI:
+    @responses.activate
+    def test_account_details(self):
+        responses.add(
+            responses.GET,
+            "https://api.ibkr.com/v1/api/fa/model/accounts-details",
+            json={
+                "model": "MyModel",
+                "accountInfoList": [{"account": "DU123456", "nlv": "1000.0"}],
+            },
+            status=HTTPStatus.OK,
+        )
+        client = IBKRClient()
+        details = client.fa.account_details()
+        assert details.model == "MyModel"
+        assert details.account_info_list[0].account == "DU123456"
+
+    @responses.activate
+    def test_positions(self):
+        responses.add(
+            responses.GET,
+            "https://api.ibkr.com/v1/api/fa/model/positions",
+            json={"model": "MyModel", "nlv": 1000.0, "position_list": []},
+            status=HTTPStatus.OK,
+        )
+        client = IBKRClient()
+        positions = client.fa.positions("MyModel")
+        assert positions.model == "MyModel"
+        assert positions.position_list == []
+
+
+class TestFYIAPI:
+    @responses.activate
+    def test_notifications(self):
+        responses.add(
+            responses.GET,
+            "https://api.ibkr.com/v1/api/fyi/notifications",
+            json=[{"R": "0", "D": "1700000000", "FC": "IBKR"}],
+            status=HTTPStatus.OK,
+        )
+        client = IBKRClient()
+        notifications = client.fyi.notifications()
+        assert notifications[0].r == "0"
+        assert notifications[0].fc == "IBKR"
+
+    @responses.activate
+    def test_settings(self):
+        responses.add(
+            responses.GET,
+            "https://api.ibkr.com/v1/api/fyi/settings",
+            json=[{"A": 1, "FC": "IBKR", "FN": "Notifications"}],
+            status=HTTPStatus.OK,
+        )
+        client = IBKRClient()
+        settings = client.fyi.settings()
+        assert settings[0].a == 1
+        assert settings[0].fn == "Notifications"

@@ -1,8 +1,6 @@
 from pydantic import TypeAdapter
 
 from ibkr.models.enums import IsEventTradingEnum
-from ibkr.models.fa import FAModelAccountsDetails, ModelPositionResponse
-from ibkr.models.fyi import NotificationItem
 from ibkr.models.schema import (
     AccountAttributes,
     IndividualPosition,
@@ -240,76 +238,3 @@ class TestOrderStatus:
         assert order.order_id == 1370093238
         assert order.order_status == "Filled"
         assert order.conid == 15016138
-
-
-class TestFAModelAccountsDetails:
-    def test_fa_model_accounts_details(self):
-        data = {
-            "accountInfoList": [
-                {
-                    "account": "DUN884097",
-                    "accountImbalance": "0.904036",
-                    "alias": "",
-                    "baseCcyAccount": "USD",
-                    "costBasis": "0",
-                    "exchangeRate": 1.0,
-                    "nlv": "0",
-                    "numInstrumentsOutsideRange": 2,
-                    "unrealizedPnL": "0",
-                }
-            ],
-            "baseCcyMaster": "USD",
-            "model": "MCPAPI01",
-            "reqID": 131,
-        }
-        result = FAModelAccountsDetails.model_validate(data)
-        assert result.model == "MCPAPI01"
-        assert len(result.account_info_list) == 1
-
-
-class TestModelPositionResponse:
-    def test_model_position_response(self):
-        data = {
-            "cash": [
-                {"actual": 0, "ccy": "USD", "exchangeRate": 1, "mv": 0, "target": 0.096}
-            ],
-            "mismatched": False,
-            "model": "MCPAPI01",
-            "nlv": 0.0,
-            "positionList": [
-                {
-                    "actual": "0",
-                    "ccy": "USD",
-                    "conid": 268084,
-                    "instrument": "CSCO",
-                    "mv": "0",
-                    "position": "0",
-                    "target": "0.432",
-                }
-            ],
-            "positionTs": 1769614805464,
-            "reqID": 540607,
-            "stkOnly": True,
-            "subscriptionStatus": 1,
-            "totalDlv": 0.0,
-            "totalMv": 0.0,
-        }
-        result = ModelPositionResponse.model_validate(data)
-        assert result.model == "MCPAPI01"
-        assert len(result.position_list) == 1
-
-
-class TestNotificationItem:
-    def test_notification_item(self):
-        data = {
-            "R": "0",
-            "D": "1710847062.0",
-            "MS": "FYI: Changes in Analyst Ratings",
-            "MD": "<html>Notification content</html>",
-            "ID": "2024031947509444",
-            "HT": 0,
-            "FC": "PF",
-        }
-        item = NotificationItem.model_validate(data)
-        assert item.ms == "FYI: Changes in Analyst Ratings"
-        assert item.id == "2024031947509444"
