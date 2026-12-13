@@ -194,13 +194,14 @@ class TestOrdersAPI:
         responses.add(
             responses.GET,
             "https://api.ibkr.com/v1/api/iserver/account/DU123456/order/12345",
-            json={"orderId": 12345, "status": "Filled"},
+            json={"order_id": 12345, "order_status": "Filled", "conid": 265598},
             status=HTTPStatus.OK,
         )
         client = IBKRClient()
         order = client.orders.get_order("DU123456", "12345")
         assert order.order_id == 12345
-        assert order.status == "Filled"
+        assert order.order_status == "Filled"
+        assert order.conid == 265598
 
 
 class TestMarketDataAPI:

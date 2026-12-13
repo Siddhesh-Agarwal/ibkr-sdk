@@ -1,13 +1,16 @@
 from pydantic import TypeAdapter
 
+from ibkr.models.enums import IsEventTradingEnum
 from ibkr.models.fa import FAModelAccountsDetails, ModelPositionResponse
 from ibkr.models.fyi import NotificationItem
-from ibkr.models.marketdata import IserverSnapshot
-from ibkr.models.orders import LiveOrdersResponse, Order, OrderDetail
 from ibkr.models.schema import (
     AccountAttributes,
     IndividualPosition,
+    IserverSnapshot,
     Ledger,
+    LiveOrdersResponse,
+    Order,
+    OrderStatus,
     PortfolioSummary,
 )
 
@@ -135,7 +138,7 @@ class TestLiveOrdersResponse:
     def test_empty_orders(self):
         response = LiveOrdersResponse()
         assert response.orders == []
-        assert response.snapshot is False
+        assert response.snapshot is None
 
 
 class TestOrder:
@@ -155,44 +158,38 @@ class TestOrder:
         assert order.order_type == "LMT"
         assert order.price == "150.00"
 
-    def test_order_with_optional_fields(self):
-        order_data = {
-            "account": "DU123456",
-            "avgPrice": "149.50",
-            "filledQuantity": "50",
-            "remainingQuantity": "50",
-            "secType": "STK",
-            "timeInForce": "GTC",
-            "totalSize": "100",
-        }
-        order = Order.model_validate(order_data)
-        assert order.filled_quantity == "50"
-        assert order.time_in_force == "GTC"
+    def test_enum_accepts_value_outside_the_spec(self):
+        order = Order.model_validate({"isEventTrading": "N", "supportsTaxOpt": "N"})
+        assert order.is_event_trading == "N"
+        assert isinstance(order.is_event_trading, IsEventTradingEnum)
 
 
 class TestIserverSnapshot:
     def test_snapshot_parsing(self):
-        snapshot_data = {
-            "conidEx": "123456--NASDAQ",
-            "conid": 123456,
-            "field_6509": "155.50",
-            "_updated": 1234567890,
-            "field_6119": "155.50",
-            "server_id": "12345",
-            "MD_Field": {
-                "31": "155.50",
-                "32": "155.50",
-                "33": "155.50",
-                "34": "155.50",
-            },
-        }
-        snapshot = IserverSnapshot.model_validate(snapshot_data)
-        assert snapshot.conid == 123456
-        assert snapshot.server_id == "12345"
+        snapshot_data = [
+            {
+                "conidEx": "123456--NASDAQ",
+                "conid": 123456,
+                "field_6509": "155.50",
+                "_updated": 1234567890,
+                "field_6119": "155.50",
+                "server_id": "12345",
+                "MD_Field": {
+                    "31": "155.50",
+                    "32": "155.50",
+                    "33": "155.50",
+                    "34": "155.50",
+                },
+            }
+        ]
+        snapshots = TypeAdapter(IserverSnapshot).validate_python(snapshot_data)
+        assert len(snapshots) == 1
+        assert snapshots[0].conid == 123456
+        assert snapshots[0].server_id == "12345"
+        assert snapshots[0].updated == 1234567890
 
     def test_empty_snapshot(self):
-        snapshot = IserverSnapshot()
-        assert snapshot.conid is None
+        assert TypeAdapter(IserverSnapshot).validate_python([]) == []
 
 
 class TestPortfolioSummary:
@@ -231,19 +228,17 @@ class TestLedger:
         assert ledger["EUR"].currency == "EUR"
 
 
-class TestOrderDetail:
-    def test_order_detail_model_validate(self):
+class TestOrderStatus:
+    def test_from_example(self):
         data = {
-            "acct": "U1234567",
-            "exchange": "IDEALPRO",
-            "conidex": "15016138@IDEALPRO",
+            "order_id": 1370093238,
+            "order_status": "Filled",
             "conid": 15016138,
             "account": "DU4355398",
-            "orderId": 1370093238,
-            "status": "Filled",
         }
-        order = OrderDetail.model_validate(data)
-        assert order.acct == "U1234567"
+        order = OrderStatus.model_validate(data)
+        assert order.order_id == 1370093238
+        assert order.order_status == "Filled"
         assert order.conid == 15016138
 
 

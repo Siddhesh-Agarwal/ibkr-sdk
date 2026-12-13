@@ -8,13 +8,14 @@ from ibkr.exceptions import IBKRAPIError
 from ibkr.models.contract import ContractInfo
 from ibkr.models.fa import FAModelAccountsDetails, ModelPositionResponse
 from ibkr.models.fyi import FyiSettingsItem, NotificationItem
-from ibkr.models.marketdata import IserverSnapshot
-from ibkr.models.orders import LiveOrdersResponse, OrderDetail
 from ibkr.models.scanner import IserverScannerParams, IserverScannerRunResponse
 from ibkr.models.schema import (
     AccountAttributes,
     IndividualPosition,
+    IserverSnapshot,
     Ledger,
+    LiveOrdersResponse,
+    OrderStatus,
     PortfolioSummary,
 )
 
@@ -56,11 +57,11 @@ class OrdersAPI:
         data = self.client._get("/v1/api/iserver/account/orders", params=params)
         return LiveOrdersResponse.model_validate_json(data)
 
-    def get_order(self, account_id: str, order_id: str) -> OrderDetail:
+    def get_order(self, account_id: str, order_id: str) -> OrderStatus:
         data = self.client._get(
             f"/v1/api/iserver/account/{account_id}/order/{order_id}"
         )
-        return OrderDetail.model_validate_json(data)
+        return OrderStatus.model_validate_json(data)
 
 
 class MarketDataAPI:
@@ -69,12 +70,12 @@ class MarketDataAPI:
 
     def snapshot(
         self, conids: list[int], fields: list[str] | None = None
-    ) -> list[IserverSnapshot]:
+    ) -> IserverSnapshot:
         payload: dict[str, list[int] | list[str]] = {"conids": conids}
         if fields:
             payload["fields"] = fields
         data = self.client._post("/v1/api/iserver/marketdata/snapshot", json=payload)
-        return TypeAdapter(list[IserverSnapshot]).validate_json(data)
+        return TypeAdapter(IserverSnapshot).validate_json(data)
 
     def history(
         self, conid: int, period: str, bar: str = "1 min", outside_rth: bool = False
