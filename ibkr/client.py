@@ -5,15 +5,18 @@ from pydantic import TypeAdapter
 
 from ibkr.auth import AuthHandler
 from ibkr.exceptions import IBKRAPIError
-from ibkr.models.account import AccountAttributes, AccountSummaryResponse
 from ibkr.models.contract import ContractInfo
 from ibkr.models.fa import FAModelAccountsDetails, ModelPositionResponse
 from ibkr.models.fyi import FyiSettingsItem, NotificationItem
-from ibkr.models.ledger import LedgerResponse
 from ibkr.models.marketdata import IserverSnapshot
 from ibkr.models.orders import LiveOrdersResponse, OrderDetail
-from ibkr.models.portfolio import IndividualPosition
 from ibkr.models.scanner import IserverScannerParams, IserverScannerRunResponse
+from ibkr.models.schema import (
+    AccountAttributes,
+    IndividualPosition,
+    Ledger,
+    PortfolioSummary,
+)
 
 
 class PortfolioAPI:
@@ -29,13 +32,13 @@ class PortfolioAPI:
         data = self.client._get(f"/v1/api/portfolio/{account_id}/positions/{page_id}")
         return TypeAdapter(list[IndividualPosition]).validate_json(data)
 
-    def ledger(self, account_id: str) -> LedgerResponse:
+    def ledger(self, account_id: str) -> Ledger:
         data = self.client._get(f"/v1/api/portfolio/{account_id}/ledger")
-        return LedgerResponse.model_validate_json(data)
+        return TypeAdapter(Ledger).validate_json(data)
 
-    def summary(self, account_id: str) -> AccountSummaryResponse:
+    def summary(self, account_id: str) -> PortfolioSummary:
         data = self.client._get(f"/v1/api/portfolio/{account_id}/summary")
-        return AccountSummaryResponse.model_validate_json(data)
+        return PortfolioSummary.model_validate_json(data)
 
 
 class OrdersAPI:

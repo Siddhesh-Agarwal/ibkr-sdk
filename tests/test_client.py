@@ -116,19 +116,27 @@ class TestPortfolioAPI:
         )
         client = IBKRClient()
         ledger = client.portfolio.ledger("DU123456")
-        assert ledger.entries["USD"].netliquidationvalue == 50000
+        assert ledger["USD"].netliquidationvalue == 50000
+        assert ledger["USD"].cashbalance == 10000
 
     @responses.activate
     def test_summary(self):
         responses.add(
             responses.GET,
             "https://api.ibkr.com/v1/api/portfolio/DU123456/summary",
-            json={"accountType": "CASH", "balance": 100000, "cashBalances": []},
+            json={
+                "accountcode": "DU123456",
+                "accounttype": "CASH",
+                "netliquidation": 50000,
+                "currency": "USD",
+            },
             status=HTTPStatus.OK,
         )
         client = IBKRClient()
         summary = client.portfolio.summary("DU123456")
-        assert summary.account_type == "CASH"
+        assert summary.accountcode == "DU123456"
+        assert summary.accounttype == "CASH"
+        assert summary.netliquidation == 50000
 
 
 class TestOrdersAPI:

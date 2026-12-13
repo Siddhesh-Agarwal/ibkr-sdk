@@ -1,10 +1,15 @@
-from ibkr.models.account import AccountAttributes, AccountSummaryResponse
+from pydantic import TypeAdapter
+
 from ibkr.models.fa import FAModelAccountsDetails, ModelPositionResponse
 from ibkr.models.fyi import NotificationItem
-from ibkr.models.ledger import LedgerEntry, LedgerResponse
 from ibkr.models.marketdata import IserverSnapshot
 from ibkr.models.orders import LiveOrdersResponse, Order, OrderDetail
-from ibkr.models.portfolio import IndividualPosition
+from ibkr.models.schema import (
+    AccountAttributes,
+    IndividualPosition,
+    Ledger,
+    PortfolioSummary,
+)
 
 
 class TestAccountAttributes:
@@ -24,7 +29,7 @@ class TestAccountAttributes:
             "id": "DU123456",
             "type": "DEMO",
         }
-        acct = AccountAttributes(**account_example)
+        acct = AccountAttributes.model_validate(account_example)
         assert acct.account_id == "DU123456"
         assert acct.currency == "USD"
         assert acct.account_title == "John Smith, LLC"
@@ -190,71 +195,40 @@ class TestIserverSnapshot:
         assert snapshot.conid is None
 
 
-class TestAccountSummaryResponse:
-    def test_account_summary_with_cash_balances(self):
-        summary_data = {
-            "accountType": "CASH",
-            "status": "ACTIVE",
-            "balance": 100000,
-            "SMA": 50000,
-            "buyingPower": 200000,
-            "availableFunds": 75000,
-            "excessLiquidity": 80000,
-            "netLiquidationValue": 100000,
-            "equityWithLoanValue": 100000,
-            "regTLoan": 0,
-            "securitiesGVP": 95000,
-            "totalCashValue": 100000,
-            "accruedInterest": 100,
-            "regTMargin": 0,
-            "initialMargin": 25000,
-            "maintenanceMargin": 20000,
-            "cashBalances": [
-                {"currency": "USD", "balance": 80000, "settledCash": 80000},
-                {"currency": "EUR", "balance": 20000, "settledCash": 20000},
-            ],
-        }
-        summary = AccountSummaryResponse.model_validate(summary_data)
-        assert summary.account_type == "CASH"
-        assert len(summary.cash_balances) == 2
-        assert summary.cash_balances[0].currency == "USD"
+class TestPortfolioSummary:
+    def test_from_example(self):
+        summary = PortfolioSummary.model_validate(
+            {
+                "accountcode": "DU123456",
+                "accounttype": "CASH",
+                "netliquidation": 50000,
+                "currency": "USD",
+            }
+        )
+        assert summary.accountcode == "DU123456"
+        assert summary.accounttype == "CASH"
+        assert summary.netliquidation == 50000
 
-    def test_account_summary_minimal(self):
-        summary = AccountSummaryResponse()
-        assert summary.cash_balances == []
+    def test_minimal(self):
+        summary = PortfolioSummary()
+        assert summary.accountcode is None
 
 
-class TestLedgerEntry:
-    def test_ledger_entry_model_validate(self):
-        data = {
-            "acctcode": "DU123456",
-            "cashbalance": 1000.0,
-            "commoditymarketvalue": 500.0,
-            "currency": "USD",
-            "key": "LedgerList",
-            "netliquidationvalue": 50000.0,
-            "realizedpnl": 100.0,
-            "stockmarketvalue": 10000.0,
-            "unrealizedpnl": 500.0,
-        }
-        entry = LedgerEntry.model_validate(data)
-        assert entry.acctcode == "DU123456"
-        assert entry.currency == "USD"
-
-
-class TestLedgerResponse:
-    def test_ledger_response_dict_parsing(self):
+class TestLedger:
+    def test_currency_keyed_dict_parsing(self):
         data = {
             "USD": {
                 "acctcode": "DU123456",
                 "cashbalance": 1000.0,
                 "currency": "USD",
-                "key": "LedgerList",
                 "netliquidationvalue": 50000.0,
-            }
+            },
+            "EUR": {"acctcode": "DU123456", "cashbalance": 5.0, "currency": "EUR"},
         }
-        resp = LedgerResponse.model_validate(data)
-        assert "USD" in resp.entries
+        ledger = TypeAdapter(Ledger).validate_python(data)
+        assert set(ledger) == {"USD", "EUR"}
+        assert ledger["USD"].cashbalance == 1000.0
+        assert ledger["EUR"].currency == "EUR"
 
 
 class TestOrderDetail:
