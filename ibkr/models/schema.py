@@ -7638,7 +7638,7 @@ class ListDetailsResponse(BaseModel):
     entries: list[ListEntry] = Field(default_factory=list)
 
 
-class LiveOrdersResponseOrdersItem(BaseModel):
+class Order(BaseModel):
     model_config = {"populate_by_name": True}
 
     account: str | None = None
@@ -7719,7 +7719,7 @@ class LiveOrdersResponseOrdersItem(BaseModel):
 class LiveOrdersResponse(BaseModel):
     model_config = {"populate_by_name": True}
 
-    orders: list[LiveOrdersResponseOrdersItem] = Field(default_factory=list)
+    orders: list[Order] = Field(default_factory=list)
 
     snapshot: bool | None = None
 
@@ -8047,6 +8047,24 @@ class NoSuchInstructionSetResponse(BaseModel):
     instruction_set_id: int = Field(alias="instructionSetId")
 
 
+class NotificationItem(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    r: str | None = Field(default=None, alias="R")
+
+    d: str | None = Field(default=None, alias="D")
+
+    ms: str | None = Field(default=None, alias="MS")
+
+    md: str | None = Field(default=None, alias="MD")
+
+    id: str | None = Field(default=None, alias="ID")
+
+    ht: int | None = Field(default=None, alias="HT")
+
+    fc: str | None = Field(default=None, alias="FC")
+
+
 class NotificationReadAcknowledgeP(BaseModel):
     model_config = {"populate_by_name": True}
 
@@ -8065,25 +8083,7 @@ class NotificationReadAcknowledge(BaseModel):
     p: NotificationReadAcknowledgeP | None = Field(default=None, alias="P")
 
 
-class NotificationsItem(BaseModel):
-    model_config = {"populate_by_name": True}
-
-    r: str | None = Field(default=None, alias="R")
-
-    d: str | None = Field(default=None, alias="D")
-
-    ms: str | None = Field(default=None, alias="MS")
-
-    md: str | None = Field(default=None, alias="MD")
-
-    id: str | None = Field(default=None, alias="ID")
-
-    ht: int | None = Field(default=None, alias="HT")
-
-    fc: str | None = Field(default=None, alias="FC")
-
-
-Notifications: TypeAlias = list[NotificationsItem]
+Notifications: TypeAlias = list[NotificationItem]
 
 
 class OpenBankingInstructionPlaidOptions(BaseModel):
@@ -11552,7 +11552,6 @@ __all__ = [
     "ListEntry",
     "ListEntryParams",
     "LiveOrdersResponse",
-    "LiveOrdersResponseOrdersItem",
     "LocalTaxForm",
     "LoginMessage",
     "LoginMessageRequest",
@@ -11579,16 +11578,17 @@ __all__ = [
     "NoSuchInstructionResponse",
     "NoSuchInstructionSetResponse",
     "NonDisclosedDetailRef",
+    "NotificationItem",
     "NotificationReadAcknowledge",
     "NotificationReadAcknowledgeP",
     "Notifications",
-    "NotificationsItem",
     "ORGRegulatorType",
     "ORGRegulatoryInfoType",
     "OpenBankingInstruction",
     "OpenBankingInstructionPlaidOptions",
     "OpenBankingInstructionResultDetails",
     "OpenBankingInstructionResultDetailsProviderResponse",
+    "Order",
     "OrderCancelSuccess",
     "OrderPreview",
     "OrderPreviewAmount",

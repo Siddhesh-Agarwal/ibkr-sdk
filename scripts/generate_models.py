@@ -19,6 +19,16 @@ ENUMS_PATH = Path(__file__).resolve().parent.parent / "ibkr" / "models" / "enums
 
 ENUM_BASES = {"StrEnum", "IntEnum", "IBKREnum", "IBKRIntEnum", "Enum"}
 
+# Hand-curated renames. Kept here so `--check` stays reproducible.
+RENAMES = {
+    "LiveOrdersResponseOrdersItem": "Order",
+    "NotificationsItem": "NotificationItem",
+}
+
+
+def final_name(name: str) -> str:
+    return RENAMES.get(name, name)
+
 
 def load_spec(path: str) -> dict:
     with open(path) as f:
@@ -317,7 +327,7 @@ class RenderCtx:
         suffix = pascal(prop) if prop else "Item"
         name = f"{parent}{suffix}" if parent else suffix
         base = 2
-        unique = name
+        unique = final_name(name)
         while unique in self.models or unique in self.extracted:
             unique = f"{name}{base}"
             base += 1
@@ -348,7 +358,7 @@ def py_type(  # noqa: PLR0911, PLR0912
 ) -> str:
     if "$ref" in schema:
         target = schema["$ref"].split("/")[-1]
-        name = ctx.key_names.get(target, pascal(target))
+        name = final_name(ctx.key_names.get(target, pascal(target)))
         ctx.add_dep(name)
         return name
     if id(schema) in ctx.enums:
@@ -462,10 +472,10 @@ def _render_alias(ctx: RenderCtx, name: str, schema: dict) -> str:
 def _prepare(ctx: RenderCtx) -> list[str]:
     schemas = ctx.spec["components"]["schemas"]
     for key in sorted(schemas):
-        name = pascal(key)
+        name = final_name(pascal(key))
         suffix = 2
         while name in ctx.models:
-            name = f"{pascal(key)}{suffix}"
+            name = f"{final_name(pascal(key))}{suffix}"
             suffix += 1
         ctx.key_names[key] = name
         ctx.models[name] = schemas[key]
