@@ -19,6 +19,7 @@ from ibkr.models.enums import (
     AllocationMethodEnum,
     AllocTypeEnum,
     AssetClassEnum,
+    AssetTypeEnum,
     BankAccountTypeCodeEnum,
     BaseCurrencyEnum,
     Box11StatusEnum,
@@ -122,6 +123,7 @@ from ibkr.models.enums import (
     RoleEnum,
     SalutationEnum,
     SecTypeEnum,
+    SecurityIdTypeEnum,
     SecurityPolicyEnum,
     ServiceActionEnum,
     ServiceProviderEnum,
@@ -190,8 +192,24 @@ class AbandonAccount(BaseModel):
     account_id: str | None = Field(default=None, alias="accountId")
 
 
+class AcatsPositionV2TradingInstrumentDescription(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    security_id_type: SecurityIdTypeEnum = Field(alias="securityIdType")
+
+    security_id: str = Field(alias="securityId")
+
+    asset_type: AssetTypeEnum = Field(alias="assetType")
+
+
 class AcatsPositionV2(BaseModel):
     model_config = {"populate_by_name": True}
+
+    conid: float | None = None
+
+    trading_instrument_description: (
+        AcatsPositionV2TradingInstrumentDescription
+    ) | None = Field(default=None, alias="tradingInstrumentDescription")
 
     quantity: float | None = None
 
@@ -5020,6 +5038,112 @@ class ArrayNode(BaseModel):
     model_config = {"populate_by_name": True}
 
 
+class DepositDetailsOpenBankingProviderResponse(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    payment_id: str | None = Field(default=None, alias="paymentId")
+
+    hostedlink_url: str | None = Field(default=None, alias="hostedlinkUrl")
+
+    link_token: str | None = Field(default=None, alias="linkToken")
+
+
+class DepositDetailsOpenBanking(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    service_provider: (
+        ServiceProviderEnum
+    ) | None = Field(default=None, alias="serviceProvider")
+
+    provider_response: (
+        DepositDetailsOpenBankingProviderResponse
+    ) | None = Field(default=None, alias="providerResponse")
+
+
+class DepositDetails(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    amount: float | None = None
+
+    currency: str | None = None
+
+    when_available: str | None = Field(default=None, alias="whenAvailable")
+
+    open_banking: (
+        DepositDetailsOpenBanking
+    ) | None = Field(default=None, alias="openBanking")
+
+
+class OpenBankingInstructionResultDetailsProviderResponse(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    hostedlink_url: str | None = Field(default=None, alias="hostedlinkUrl")
+
+    link_token: str | None = Field(default=None, alias="linkToken")
+
+
+class OpenBankingInstructionResultDetails(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    bank_instruction_name: str | None = Field(default=None, alias="bankInstructionName")
+
+    type: str | None = None
+
+    currency: str | None = None
+
+    bank_routing_number: str | None = Field(default=None, alias="bankRoutingNumber")
+
+    bank_account_number: str | None = Field(default=None, alias="bankAccountNumber")
+
+    service_provider: (
+        ServiceProviderEnum
+    ) | None = Field(default=None, alias="serviceProvider")
+
+    provider_response: (
+        OpenBankingInstructionResultDetailsProviderResponse
+    ) | None = Field(default=None, alias="providerResponse")
+
+
+class WithdrawalInstructionResultDetails(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    bank_instruction_name: str | None = Field(default=None, alias="bankInstructionName")
+
+    type: str | None = None
+
+    currency: str | None = None
+
+    bank_routing_number: str | None = Field(default=None, alias="bankRoutingNumber")
+
+    bank_account_number: str | None = Field(default=None, alias="bankAccountNumber")
+
+
+class InstructionResult(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    client_instruction_id: float = Field(alias="clientInstructionId")
+
+    instruction_type: InstructionTypeEnum = Field(alias="instructionType")
+
+    instruction_status: InstructionResultInstructionStatusEnum = Field(
+        alias="instructionStatus"
+    )
+
+    instruction_id: float = Field(alias="instructionId")
+
+    ib_reference_id: float | None = Field(default=None, alias="ibReferenceId")
+
+    description: str | None = None
+
+    processed_timestamp: str | None = Field(default=None, alias="processedTimestamp")
+
+    details: (
+        OpenBankingInstructionResultDetails | WithdrawalInstructionResultDetails
+    ) | None = None
+
+    deposit_details: DepositDetails | None = Field(default=None, alias="depositDetails")
+
+
 class InstructionResponse(BaseModel):
     model_config = {"populate_by_name": True}
 
@@ -5027,7 +5151,9 @@ class InstructionResponse(BaseModel):
 
     instruction_set_id: float = Field(alias="instructionSetId")
 
-    instruction_result: Any | None = Field(default=None, alias="instructionResult")
+    instruction_result: (
+        InstructionResult
+    ) | None = Field(default=None, alias="instructionResult")
 
 
 class AsynchronousInstructionResponse(InstructionResponse):
@@ -5041,7 +5167,7 @@ class AsynchronousInstructionSetResponseInstructionResultsItem(BaseModel):
 
     instruction_set_id: float = Field(alias="instructionSetId")
 
-    instruction_result: Any = Field(alias="instructionResult")
+    instruction_result: InstructionResult = Field(alias="instructionResult")
 
 
 class AsynchronousInstructionSetResponse(BaseModel):
@@ -5290,6 +5416,18 @@ class BulkMultiStatusResponse(BaseModel):
     )
 
 
+class InstructionErrorResultError(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    error_code: str = Field(alias="errorCode")
+
+    error_message: str = Field(alias="errorMessage")
+
+
+class InstructionErrorResult(InstructionResult):
+    error: InstructionErrorResultError
+
+
 class BusinessRejectResponse(BaseModel):
     model_config = {"populate_by_name": True}
 
@@ -5301,7 +5439,9 @@ class BusinessRejectResponse(BaseModel):
 
     instruction_set_id: int = Field(alias="instructionSetId")
 
-    instruction_result: Any | None = Field(default=None, alias="instructionResult")
+    instruction_result: (
+        InstructionErrorResult
+    ) | None = Field(default=None, alias="instructionResult")
 
 
 class CSVResponse(BaseModel):
@@ -5523,8 +5663,24 @@ class NonDisclosedDetailRef(BaseModel):
     ) | None = Field(default=None, alias="safeKeepingAccountId")
 
 
+class TradingInstrumentRefTradingInstrumentDescription(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    security_id_type: SecurityIdTypeEnum = Field(alias="securityIdType")
+
+    security_id: str = Field(alias="securityId")
+
+    asset_type: AssetTypeEnum = Field(alias="assetType")
+
+
 class TradingInstrumentRef(BaseModel):
     model_config = {"populate_by_name": True}
+
+    conid: float | None = None
+
+    trading_instrument_description: (
+        TradingInstrumentRefTradingInstrumentDescription
+    ) | None = Field(default=None, alias="tradingInstrumentDescription")
 
     currency: str
 
@@ -5553,8 +5709,24 @@ class ComplexAssetTransferInstruction(BaseModel):
     ) | None = Field(default=None, alias="nonDisclosedDetail")
 
 
+class TradingInstrumentV2TradingInstrumentDescription(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    security_id_type: SecurityIdTypeEnum = Field(alias="securityIdType")
+
+    security_id: str = Field(alias="securityId")
+
+    asset_type: AssetTypeEnum = Field(alias="assetType")
+
+
 class TradingInstrumentV2(BaseModel):
     model_config = {"populate_by_name": True}
+
+    conid: float | None = None
+
+    trading_instrument_description: (
+        TradingInstrumentV2TradingInstrumentDescription
+    ) | None = Field(default=None, alias="tradingInstrumentDescription")
 
     quantity: float
 
@@ -5866,42 +6038,6 @@ class DeliveryOptions(BaseModel):
     m: int | None = Field(default=None, alias="M")
 
 
-class DepositDetailsOpenBankingProviderResponse(BaseModel):
-    model_config = {"populate_by_name": True}
-
-    payment_id: str | None = Field(default=None, alias="paymentId")
-
-    hostedlink_url: str | None = Field(default=None, alias="hostedlinkUrl")
-
-    link_token: str | None = Field(default=None, alias="linkToken")
-
-
-class DepositDetailsOpenBanking(BaseModel):
-    model_config = {"populate_by_name": True}
-
-    service_provider: (
-        ServiceProviderEnum
-    ) | None = Field(default=None, alias="serviceProvider")
-
-    provider_response: (
-        DepositDetailsOpenBankingProviderResponse
-    ) | None = Field(default=None, alias="providerResponse")
-
-
-class DepositDetails(BaseModel):
-    model_config = {"populate_by_name": True}
-
-    amount: float | None = None
-
-    currency: str | None = None
-
-    when_available: str | None = Field(default=None, alias="whenAvailable")
-
-    open_banking: (
-        DepositDetailsOpenBanking
-    ) | None = Field(default=None, alias="openBanking")
-
-
 class DepositFundsInstructionIraDepositDetail(BaseModel):
     model_config = {"populate_by_name": True}
 
@@ -5986,70 +6122,12 @@ class DepositFundsInstruction(BaseModel):
     ) | None = Field(default=None, alias="recurringInstructionDetail")
 
 
-class InstructionPollingResponse(BaseModel):
-    model_config = {"populate_by_name": True}
-
-    status: float
-
-    instruction_set_id: float = Field(alias="instructionSetId")
-
-    instruction_result: Any | None = Field(default=None, alias="instructionResult")
-
-
-class DepositFundsPollingResponse(InstructionPollingResponse):
-    model_config = {"populate_by_name": True}
-
-
-class OpenBankingInstructionResultDetailsProviderResponse(BaseModel):
-    model_config = {"populate_by_name": True}
-
-    hostedlink_url: str | None = Field(default=None, alias="hostedlinkUrl")
-
-    link_token: str | None = Field(default=None, alias="linkToken")
-
-
-class OpenBankingInstructionResultDetails(BaseModel):
-    model_config = {"populate_by_name": True}
-
-    bank_instruction_name: str | None = Field(default=None, alias="bankInstructionName")
-
-    type: str | None = None
-
-    currency: str | None = None
-
-    bank_routing_number: str | None = Field(default=None, alias="bankRoutingNumber")
-
-    bank_account_number: str | None = Field(default=None, alias="bankAccountNumber")
-
-    service_provider: (
-        ServiceProviderEnum
-    ) | None = Field(default=None, alias="serviceProvider")
-
-    provider_response: (
-        OpenBankingInstructionResultDetailsProviderResponse
-    ) | None = Field(default=None, alias="providerResponse")
-
-
 class PollingInstructionResultError(BaseModel):
     model_config = {"populate_by_name": True}
 
     error_code: str = Field(alias="errorCode")
 
     error_message: str = Field(alias="errorMessage")
-
-
-class WithdrawalInstructionResultDetails(BaseModel):
-    model_config = {"populate_by_name": True}
-
-    bank_instruction_name: str | None = Field(default=None, alias="bankInstructionName")
-
-    type: str | None = None
-
-    currency: str | None = None
-
-    bank_routing_number: str | None = Field(default=None, alias="bankRoutingNumber")
-
-    bank_account_number: str | None = Field(default=None, alias="bankAccountNumber")
 
 
 class PollingInstructionResult(BaseModel):
@@ -6073,7 +6151,7 @@ class PollingInstructionResult(BaseModel):
         OpenBankingInstructionResultDetails | WithdrawalInstructionResultDetails
     ) | None = None
 
-    deposit_details: Any | None = Field(default=None, alias="depositDetails")
+    deposit_details: DepositDetails | None = Field(default=None, alias="depositDetails")
 
     error: PollingInstructionResultError | None = None
 
@@ -6081,7 +6159,25 @@ class PollingInstructionResult(BaseModel):
 
 
 class DepositFundsPollingResult(PollingInstructionResult):
+    deposit_details: DepositDetails | None = Field(default=None, alias="depositDetails")
+
+
+class InstructionPollingResponse(BaseModel):
     model_config = {"populate_by_name": True}
+
+    status: float
+
+    instruction_set_id: float = Field(alias="instructionSetId")
+
+    instruction_result: (
+        PollingInstructionResult
+    ) | None = Field(default=None, alias="instructionResult")
+
+
+class DepositFundsPollingResponse(InstructionPollingResponse):
+    instruction_result: (
+        DepositFundsPollingResult
+    ) | None = Field(default=None, alias="instructionResult")
 
 
 class DetailedContractInformation(BaseModel):
@@ -6432,7 +6528,7 @@ class ForbiddenInstructionResponse(BaseModel):
 
     instruction_set_id: int = Field(alias="instructionSetId")
 
-    instruction_result: Any = Field(alias="instructionResult")
+    instruction_result: InstructionErrorResult = Field(alias="instructionResult")
 
 
 class ForecastDetailsResponse(BaseModel):
@@ -7014,44 +7110,6 @@ class IndividualPosition(BaseModel):
 
 
 IndividualPositionArray: TypeAlias = list[IndividualPosition]
-
-
-class InstructionErrorResultError(BaseModel):
-    model_config = {"populate_by_name": True}
-
-    error_code: str = Field(alias="errorCode")
-
-    error_message: str = Field(alias="errorMessage")
-
-
-class InstructionResult(BaseModel):
-    model_config = {"populate_by_name": True}
-
-    client_instruction_id: float = Field(alias="clientInstructionId")
-
-    instruction_type: InstructionTypeEnum = Field(alias="instructionType")
-
-    instruction_status: InstructionResultInstructionStatusEnum = Field(
-        alias="instructionStatus"
-    )
-
-    instruction_id: float = Field(alias="instructionId")
-
-    ib_reference_id: float | None = Field(default=None, alias="ibReferenceId")
-
-    description: str | None = None
-
-    processed_timestamp: str | None = Field(default=None, alias="processedTimestamp")
-
-    details: (
-        OpenBankingInstructionResultDetails | WithdrawalInstructionResultDetails
-    ) | None = None
-
-    deposit_details: Any | None = Field(default=None, alias="depositDetails")
-
-
-class InstructionErrorResult(InstructionResult):
-    error: InstructionErrorResultError
 
 
 class InsufficientScopeResponse(BaseModel):
@@ -8711,292 +8769,6 @@ class PortfolioAllocations(BaseModel):
     sector: PortfolioAllocationsSector | None = None
 
 
-class PortfolioSummary(BaseModel):
-    model_config = {"populate_by_name": True}
-
-    accountcode: Any | None = None
-
-    accountready: Any | None = None
-
-    accounttype: Any | None = None
-
-    accruedcash: Any | None = None
-
-    accruedcash_c: Any | None = Field(default=None, alias="accruedcash-c")
-
-    accruedcash_s: Any | None = Field(default=None, alias="accruedcash-s")
-
-    accrueddividend: Any | None = None
-
-    accrueddividend_c: Any | None = Field(default=None, alias="accrueddividend-c")
-
-    accrueddividend_s: Any | None = Field(default=None, alias="accrueddividend-s")
-
-    availablefunds: Any | None = None
-
-    availablefunds_c: Any | None = Field(default=None, alias="availablefunds-c")
-
-    availablefunds_s: Any | None = Field(default=None, alias="availablefunds-s")
-
-    availabletotrade: Any | None = None
-
-    availabletotrade_c: Any | None = Field(default=None, alias="availabletotrade-c")
-
-    availabletotrade_s: Any | None = Field(default=None, alias="availabletotrade-s")
-
-    availabletowithdraw: Any | None = None
-
-    availabletowithdraw_c: (
-        Any
-    ) | None = Field(default=None, alias="availabletowithdraw-c")
-
-    availabletowithdraw_s: (
-        Any
-    ) | None = Field(default=None, alias="availabletowithdraw-s")
-
-    billable: Any | None = None
-
-    billable_c: Any | None = Field(default=None, alias="billable-c")
-
-    billable_s: Any | None = Field(default=None, alias="billable-s")
-
-    buyingpower: Any | None = None
-
-    columnprio_c: Any | None = Field(default=None, alias="columnprio-c")
-
-    columnprio_s: Any | None = Field(default=None, alias="columnprio-s")
-
-    cushion: Any | None = None
-
-    daytradesremaining: Any | None = None
-
-    daytradesremainingt_1: (
-        Any
-    ) | None = Field(default=None, alias="daytradesremainingt+1")
-
-    daytradesremainingt_2: (
-        Any
-    ) | None = Field(default=None, alias="daytradesremainingt+2")
-
-    daytradesremainingt_3: (
-        Any
-    ) | None = Field(default=None, alias="daytradesremainingt+3")
-
-    daytradesremainingt_4: (
-        Any
-    ) | None = Field(default=None, alias="daytradesremainingt+4")
-
-    daytradingstatus_s: Any | None = Field(default=None, alias="daytradingstatus-s")
-
-    depositoncredithold: Any | None = None
-
-    equitywithloanvalue: Any | None = None
-
-    equitywithloanvalue_c: (
-        Any
-    ) | None = Field(default=None, alias="equitywithloanvalue-c")
-
-    equitywithloanvalue_s: (
-        Any
-    ) | None = Field(default=None, alias="equitywithloanvalue-s")
-
-    excessliquidity: Any | None = None
-
-    excessliquidity_c: Any | None = Field(default=None, alias="excessliquidity-c")
-
-    excessliquidity_s: Any | None = Field(default=None, alias="excessliquidity-s")
-
-    fullavailablefunds: Any | None = None
-
-    fullavailablefunds_c: Any | None = Field(default=None, alias="fullavailablefunds-c")
-
-    fullavailablefunds_s: Any | None = Field(default=None, alias="fullavailablefunds-s")
-
-    fullexcessliquidity: Any | None = None
-
-    fullexcessliquidity_c: (
-        Any
-    ) | None = Field(default=None, alias="fullexcessliquidity-c")
-
-    fullexcessliquidity_s: (
-        Any
-    ) | None = Field(default=None, alias="fullexcessliquidity-s")
-
-    fullinitmarginreq: Any | None = None
-
-    fullinitmarginreq_c: Any | None = Field(default=None, alias="fullinitmarginreq-c")
-
-    fullinitmarginreq_s: Any | None = Field(default=None, alias="fullinitmarginreq-s")
-
-    fullmaintmarginreq: Any | None = None
-
-    fullmaintmarginreq_c: Any | None = Field(default=None, alias="fullmaintmarginreq-c")
-
-    fullmaintmarginreq_s: Any | None = Field(default=None, alias="fullmaintmarginreq-s")
-
-    grosspositionvalue: Any | None = None
-
-    grosspositionvalue_s: Any | None = Field(default=None, alias="grosspositionvalue-s")
-
-    guarantee: Any | None = None
-
-    guarantee_c: Any | None = Field(default=None, alias="guarantee-c")
-
-    guarantee_s: Any | None = Field(default=None, alias="guarantee-s")
-
-    highestseverity: Any | None = None
-
-    indianstockhaircut: Any | None = None
-
-    indianstockhaircut_c: Any | None = Field(default=None, alias="indianstockhaircut-c")
-
-    indianstockhaircut_s: Any | None = Field(default=None, alias="indianstockhaircut-s")
-
-    initmarginreq: Any | None = None
-
-    initmarginreq_c: Any | None = Field(default=None, alias="initmarginreq-c")
-
-    initmarginreq_s: Any | None = Field(default=None, alias="initmarginreq-s")
-
-    leverage_s: Any | None = Field(default=None, alias="leverage-s")
-
-    lookaheadavailablefunds: Any | None = None
-
-    lookaheadavailablefunds_c: (
-        Any
-    ) | None = Field(default=None, alias="lookaheadavailablefunds-c")
-
-    lookaheadavailablefunds_s: (
-        Any
-    ) | None = Field(default=None, alias="lookaheadavailablefunds-s")
-
-    lookaheadexcessliquidity: Any | None = None
-
-    lookaheadexcessliquidity_c: (
-        Any
-    ) | None = Field(default=None, alias="lookaheadexcessliquidity-c")
-
-    lookaheadexcessliquidity_s: (
-        Any
-    ) | None = Field(default=None, alias="lookaheadexcessliquidity-s")
-
-    lookaheadinitmarginreq: Any | None = None
-
-    lookaheadinitmarginreq_c: (
-        Any
-    ) | None = Field(default=None, alias="lookaheadinitmarginreq-c")
-
-    lookaheadinitmarginreq_s: (
-        Any
-    ) | None = Field(default=None, alias="lookaheadinitmarginreq-s")
-
-    lookaheadmaintmarginreq: Any | None = None
-
-    lookaheadmaintmarginreq_c: (
-        Any
-    ) | None = Field(default=None, alias="lookaheadmaintmarginreq-c")
-
-    lookaheadmaintmarginreq_s: (
-        Any
-    ) | None = Field(default=None, alias="lookaheadmaintmarginreq-s")
-
-    lookaheadnextchange: Any | None = None
-
-    maintmarginreq: Any | None = None
-
-    maintmarginreq_c: Any | None = Field(default=None, alias="maintmarginreq-c")
-
-    maintmarginreq_s: Any | None = Field(default=None, alias="maintmarginreq-s")
-
-    netliquidation: Any | None = None
-
-    netliquidation_c: Any | None = Field(default=None, alias="netliquidation-c")
-
-    netliquidation_s: Any | None = Field(default=None, alias="netliquidation-s")
-
-    netliquidationuncertainty: Any | None = None
-
-    nlvandmargininreview: Any | None = None
-
-    pasharesvalue: Any | None = None
-
-    pasharesvalue_c: Any | None = Field(default=None, alias="pasharesvalue-c")
-
-    pasharesvalue_s: Any | None = Field(default=None, alias="pasharesvalue-s")
-
-    physicalcertificatevalue: Any | None = None
-
-    physicalcertificatevalue_c: (
-        Any
-    ) | None = Field(default=None, alias="physicalcertificatevalue-c")
-
-    physicalcertificatevalue_s: (
-        Any
-    ) | None = Field(default=None, alias="physicalcertificatevalue-s")
-
-    postexpirationexcess: Any | None = None
-
-    postexpirationexcess_c: (
-        Any
-    ) | None = Field(default=None, alias="postexpirationexcess-c")
-
-    postexpirationexcess_s: (
-        Any
-    ) | None = Field(default=None, alias="postexpirationexcess-s")
-
-    postexpirationmargin: Any | None = None
-
-    postexpirationmargin_c: (
-        Any
-    ) | None = Field(default=None, alias="postexpirationmargin-c")
-
-    postexpirationmargin_s: (
-        Any
-    ) | None = Field(default=None, alias="postexpirationmargin-s")
-
-    previousdayequitywithloanvalue: Any | None = None
-
-    previousdayequitywithloanvalue_s: (
-        Any
-    ) | None = Field(default=None, alias="previousdayequitywithloanvalue-s")
-
-    regtequity: Any | None = None
-
-    regtequity_s: Any | None = Field(default=None, alias="regtequity-s")
-
-    regtmargin: Any | None = None
-
-    regtmargin_s: Any | None = Field(default=None, alias="regtmargin-s")
-
-    segmenttitle_c: Any | None = Field(default=None, alias="segmenttitle-c")
-
-    segmenttitle_s: Any | None = Field(default=None, alias="segmenttitle-s")
-
-    sma: Any | None = None
-
-    sma_s: Any | None = Field(default=None, alias="sma-s")
-
-    totalcashvalue: Any | None = None
-
-    totalcashvalue_c: Any | None = Field(default=None, alias="totalcashvalue-c")
-
-    totalcashvalue_s: Any | None = Field(default=None, alias="totalcashvalue-s")
-
-    totaldebitcardpendingcharges: Any | None = None
-
-    totaldebitcardpendingcharges_c: (
-        Any
-    ) | None = Field(default=None, alias="totaldebitcardpendingcharges-c")
-
-    totaldebitcardpendingcharges_s: (
-        Any
-    ) | None = Field(default=None, alias="totaldebitcardpendingcharges-s")
-
-    tradingtype_s: Any | None = Field(default=None, alias="tradingtype-s")
-
-    whatifpmenabled: Any | None = None
-
-
 class PortfolioSummaryValue(BaseModel):
     model_config = {"populate_by_name": True}
 
@@ -9011,6 +8783,366 @@ class PortfolioSummaryValue(BaseModel):
     timestamp: int | None = None
 
     value: str | None = None
+
+
+class PortfolioSummary(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    accountcode: PortfolioSummaryValue | None = None
+
+    accountready: PortfolioSummaryValue | None = None
+
+    accounttype: PortfolioSummaryValue | None = None
+
+    accruedcash: PortfolioSummaryValue | None = None
+
+    accruedcash_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="accruedcash-c")
+
+    accruedcash_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="accruedcash-s")
+
+    accrueddividend: PortfolioSummaryValue | None = None
+
+    accrueddividend_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="accrueddividend-c")
+
+    accrueddividend_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="accrueddividend-s")
+
+    availablefunds: PortfolioSummaryValue | None = None
+
+    availablefunds_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="availablefunds-c")
+
+    availablefunds_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="availablefunds-s")
+
+    availabletotrade: PortfolioSummaryValue | None = None
+
+    availabletotrade_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="availabletotrade-c")
+
+    availabletotrade_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="availabletotrade-s")
+
+    availabletowithdraw: PortfolioSummaryValue | None = None
+
+    availabletowithdraw_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="availabletowithdraw-c")
+
+    availabletowithdraw_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="availabletowithdraw-s")
+
+    billable: PortfolioSummaryValue | None = None
+
+    billable_c: PortfolioSummaryValue | None = Field(default=None, alias="billable-c")
+
+    billable_s: PortfolioSummaryValue | None = Field(default=None, alias="billable-s")
+
+    buyingpower: PortfolioSummaryValue | None = None
+
+    columnprio_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="columnprio-c")
+
+    columnprio_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="columnprio-s")
+
+    cushion: PortfolioSummaryValue | None = None
+
+    daytradesremaining: PortfolioSummaryValue | None = None
+
+    daytradesremainingt_1: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="daytradesremainingt+1")
+
+    daytradesremainingt_2: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="daytradesremainingt+2")
+
+    daytradesremainingt_3: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="daytradesremainingt+3")
+
+    daytradesremainingt_4: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="daytradesremainingt+4")
+
+    daytradingstatus_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="daytradingstatus-s")
+
+    depositoncredithold: PortfolioSummaryValue | None = None
+
+    equitywithloanvalue: PortfolioSummaryValue | None = None
+
+    equitywithloanvalue_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="equitywithloanvalue-c")
+
+    equitywithloanvalue_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="equitywithloanvalue-s")
+
+    excessliquidity: PortfolioSummaryValue | None = None
+
+    excessliquidity_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="excessliquidity-c")
+
+    excessliquidity_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="excessliquidity-s")
+
+    fullavailablefunds: PortfolioSummaryValue | None = None
+
+    fullavailablefunds_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="fullavailablefunds-c")
+
+    fullavailablefunds_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="fullavailablefunds-s")
+
+    fullexcessliquidity: PortfolioSummaryValue | None = None
+
+    fullexcessliquidity_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="fullexcessliquidity-c")
+
+    fullexcessliquidity_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="fullexcessliquidity-s")
+
+    fullinitmarginreq: PortfolioSummaryValue | None = None
+
+    fullinitmarginreq_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="fullinitmarginreq-c")
+
+    fullinitmarginreq_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="fullinitmarginreq-s")
+
+    fullmaintmarginreq: PortfolioSummaryValue | None = None
+
+    fullmaintmarginreq_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="fullmaintmarginreq-c")
+
+    fullmaintmarginreq_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="fullmaintmarginreq-s")
+
+    grosspositionvalue: PortfolioSummaryValue | None = None
+
+    grosspositionvalue_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="grosspositionvalue-s")
+
+    guarantee: PortfolioSummaryValue | None = None
+
+    guarantee_c: PortfolioSummaryValue | None = Field(default=None, alias="guarantee-c")
+
+    guarantee_s: PortfolioSummaryValue | None = Field(default=None, alias="guarantee-s")
+
+    highestseverity: PortfolioSummaryValue | None = None
+
+    indianstockhaircut: PortfolioSummaryValue | None = None
+
+    indianstockhaircut_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="indianstockhaircut-c")
+
+    indianstockhaircut_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="indianstockhaircut-s")
+
+    initmarginreq: PortfolioSummaryValue | None = None
+
+    initmarginreq_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="initmarginreq-c")
+
+    initmarginreq_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="initmarginreq-s")
+
+    leverage_s: PortfolioSummaryValue | None = Field(default=None, alias="leverage-s")
+
+    lookaheadavailablefunds: PortfolioSummaryValue | None = None
+
+    lookaheadavailablefunds_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="lookaheadavailablefunds-c")
+
+    lookaheadavailablefunds_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="lookaheadavailablefunds-s")
+
+    lookaheadexcessliquidity: PortfolioSummaryValue | None = None
+
+    lookaheadexcessliquidity_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="lookaheadexcessliquidity-c")
+
+    lookaheadexcessliquidity_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="lookaheadexcessliquidity-s")
+
+    lookaheadinitmarginreq: PortfolioSummaryValue | None = None
+
+    lookaheadinitmarginreq_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="lookaheadinitmarginreq-c")
+
+    lookaheadinitmarginreq_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="lookaheadinitmarginreq-s")
+
+    lookaheadmaintmarginreq: PortfolioSummaryValue | None = None
+
+    lookaheadmaintmarginreq_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="lookaheadmaintmarginreq-c")
+
+    lookaheadmaintmarginreq_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="lookaheadmaintmarginreq-s")
+
+    lookaheadnextchange: PortfolioSummaryValue | None = None
+
+    maintmarginreq: PortfolioSummaryValue | None = None
+
+    maintmarginreq_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="maintmarginreq-c")
+
+    maintmarginreq_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="maintmarginreq-s")
+
+    netliquidation: PortfolioSummaryValue | None = None
+
+    netliquidation_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="netliquidation-c")
+
+    netliquidation_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="netliquidation-s")
+
+    netliquidationuncertainty: PortfolioSummaryValue | None = None
+
+    nlvandmargininreview: PortfolioSummaryValue | None = None
+
+    pasharesvalue: PortfolioSummaryValue | None = None
+
+    pasharesvalue_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="pasharesvalue-c")
+
+    pasharesvalue_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="pasharesvalue-s")
+
+    physicalcertificatevalue: PortfolioSummaryValue | None = None
+
+    physicalcertificatevalue_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="physicalcertificatevalue-c")
+
+    physicalcertificatevalue_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="physicalcertificatevalue-s")
+
+    postexpirationexcess: PortfolioSummaryValue | None = None
+
+    postexpirationexcess_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="postexpirationexcess-c")
+
+    postexpirationexcess_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="postexpirationexcess-s")
+
+    postexpirationmargin: PortfolioSummaryValue | None = None
+
+    postexpirationmargin_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="postexpirationmargin-c")
+
+    postexpirationmargin_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="postexpirationmargin-s")
+
+    previousdayequitywithloanvalue: PortfolioSummaryValue | None = None
+
+    previousdayequitywithloanvalue_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="previousdayequitywithloanvalue-s")
+
+    regtequity: PortfolioSummaryValue | None = None
+
+    regtequity_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="regtequity-s")
+
+    regtmargin: PortfolioSummaryValue | None = None
+
+    regtmargin_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="regtmargin-s")
+
+    segmenttitle_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="segmenttitle-c")
+
+    segmenttitle_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="segmenttitle-s")
+
+    sma: PortfolioSummaryValue | None = None
+
+    sma_s: PortfolioSummaryValue | None = Field(default=None, alias="sma-s")
+
+    totalcashvalue: PortfolioSummaryValue | None = None
+
+    totalcashvalue_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="totalcashvalue-c")
+
+    totalcashvalue_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="totalcashvalue-s")
+
+    totaldebitcardpendingcharges: PortfolioSummaryValue | None = None
+
+    totaldebitcardpendingcharges_c: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="totaldebitcardpendingcharges-c")
+
+    totaldebitcardpendingcharges_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="totaldebitcardpendingcharges-s")
+
+    tradingtype_s: (
+        PortfolioSummaryValue
+    ) | None = Field(default=None, alias="tradingtype-s")
+
+    whatifpmenabled: PortfolioSummaryValue | None = None
 
 
 class PostNewWatchlist(BaseModel):
@@ -9113,10 +9245,6 @@ class QueryBankInstruction(BaseModel):
     )
 
 
-class QueryBankInstructionResponse(InstructionPollingResponse):
-    model_config = {"populate_by_name": True}
-
-
 class QueryBankInstructionResultBankInstructionDetailsItem(BaseModel):
     model_config = {"populate_by_name": True}
 
@@ -9145,6 +9273,12 @@ class QueryBankInstructionResult(InstructionResult):
     ] = Field(default_factory=list, alias="bankInstructionDetails")
 
 
+class QueryBankInstructionResponse(InstructionPollingResponse):
+    instruction_result: (
+        QueryBankInstructionResult
+    ) | None = Field(default=None, alias="instructionResult")
+
+
 class QueryIRAContributions(BaseModel):
     model_config = {"populate_by_name": True}
 
@@ -9155,20 +9289,56 @@ class QueryIRAContributions(BaseModel):
     year: str
 
 
-class QueryIRAContributionsResponse(InstructionPollingResponse):
+class QueryIRAContributionsResultContributionsItem(BaseModel):
     model_config = {"populate_by_name": True}
+
+    maximum_contribution_limit: float = Field(alias="maximumContributionLimit")
+
+    year_to_date_contribution: float = Field(alias="yearToDateContribution")
+
+    allowed_contribution_limit: float = Field(alias="allowedContributionLimit")
 
 
 class QueryIRAContributionsResult(PollingInstructionResult):
-    model_config = {"populate_by_name": True}
+    account_id: str = Field(alias="accountId")
+
+    year: str
+
+    ira_type: str = Field(alias="iraType")
+
+    contributions: list[QueryIRAContributionsResultContributionsItem] = Field(
+        default_factory=list
+    )
 
 
-class QueryRecentInstructionResponse(InstructionPollingResponse):
+class QueryIRAContributionsResponse(InstructionPollingResponse):
+    instruction_result: (
+        QueryIRAContributionsResult
+    ) | None = Field(default=None, alias="instructionResult")
+
+
+class QueryRecentInstructionResultInstructionHistory(BaseModel):
     model_config = {"populate_by_name": True}
+
+    history_max_depth_number_of_days: int = Field(alias="historyMaxDepthNumberOfDays")
+
+    history_max_depth_number_of_instruction: int = Field(
+        alias="historyMaxDepthNumberOfInstruction"
+    )
+
+    result: list[Any] = Field(default_factory=list)
 
 
 class QueryRecentInstructionResult(PollingInstructionResult):
-    model_config = {"populate_by_name": True}
+    instruction_history: QueryRecentInstructionResultInstructionHistory = Field(
+        alias="instructionHistory"
+    )
+
+
+class QueryRecentInstructionResponse(InstructionPollingResponse):
+    instruction_result: (
+        QueryRecentInstructionResult
+    ) | None = Field(default=None, alias="instructionResult")
 
 
 class QueryRecentInstructionsTransactionHistory(BaseModel):
@@ -9191,10 +9361,6 @@ class QueryRecentInstructions(BaseModel):
     transaction_history: QueryRecentInstructionsTransactionHistory = Field(
         alias="transactionHistory"
     )
-
-
-class QueryRecentRecurringEventResponse(InstructionPollingResponse):
-    model_config = {"populate_by_name": True}
 
 
 class QueryRecentRecurringEventResultTransactionHistoryResultItem(BaseModel):
@@ -9233,6 +9399,12 @@ class QueryRecentRecurringEventResult(InstructionResult):
     transaction_history: QueryRecentRecurringEventResultTransactionHistory = Field(
         alias="transactionHistory"
     )
+
+
+class QueryRecentRecurringEventResponse(InstructionPollingResponse):
+    instruction_result: (
+        QueryRecentRecurringEventResult
+    ) | None = Field(default=None, alias="instructionResult")
 
 
 class QueryRecentRecurringEvents(BaseModel):
@@ -9296,19 +9468,47 @@ class QueryRecurringInstructionsResponse(BaseModel):
 
 
 class QueryWithdrawableAmountsInstructionResult(PollingInstructionResult):
-    model_config = {"populate_by_name": True}
+    account_id: str = Field(alias="accountId")
+
+    currency: str
+
+    withdrawable_amount: float = Field(alias="withdrawableAmount")
+
+    withdrawable_amount_no_borrow: float = Field(alias="withdrawableAmountNoBorrow")
+
+    allowed_transfer_amount_to_master: float = Field(
+        alias="allowedTransferAmountToMaster"
+    )
+
+    allowed_transfer_amount_to_master_no_borrow: float = Field(
+        alias="allowedTransferAmountToMasterNoBorrow"
+    )
 
 
 class QueryWithdrawableAmountsResponse(InstructionPollingResponse):
-    model_config = {"populate_by_name": True}
-
-
-class QueryWithdrawableAmountsWithoutOriginHoldResponse(InstructionPollingResponse):
-    model_config = {"populate_by_name": True}
+    instruction_result: (
+        QueryWithdrawableAmountsInstructionResult
+    ) | None = Field(default=None, alias="instructionResult")
 
 
 class QueryWithdrawableAmountsWithoutOriginHoldResult(PollingInstructionResult):
-    model_config = {"populate_by_name": True}
+    account_id: str = Field(alias="accountId")
+
+    currency: str
+
+    withdrawable_amount_without_origination_hold: float = Field(
+        alias="withdrawableAmountWithoutOriginationHold"
+    )
+
+    withdrawable_amount_without_origination_hold_no_borrow: float = Field(
+        alias="withdrawableAmountWithoutOriginationHoldNoBorrow"
+    )
+
+
+class QueryWithdrawableAmountsWithoutOriginHoldResponse(InstructionPollingResponse):
+    instruction_result: (
+        QueryWithdrawableAmountsWithoutOriginHoldResult
+    ) | None = Field(default=None, alias="instructionResult")
 
 
 class QueryWithdrawableCashEquity(BaseModel):
@@ -9321,12 +9521,20 @@ class QueryWithdrawableCashEquity(BaseModel):
     currency: str
 
 
-class QueryWithdrawableCashEquityResponse(InstructionPollingResponse):
-    model_config = {"populate_by_name": True}
-
-
 class QueryWithdrawableCashEquityResult(PollingInstructionResult):
-    model_config = {"populate_by_name": True}
+    account_id: str = Field(alias="accountId")
+
+    currency: str
+
+    withdrawable_cash_amount: float = Field(alias="withdrawableCashAmount")
+
+    available_equity_value: float = Field(alias="availableEquityValue")
+
+
+class QueryWithdrawableCashEquityResponse(InstructionPollingResponse):
+    instruction_result: (
+        QueryWithdrawableCashEquityResult
+    ) | None = Field(default=None, alias="instructionResult")
 
 
 class QueryWithdrawableFunds(BaseModel):
@@ -11247,6 +11455,7 @@ __all__ = [
     "AUSExposureDetailsType",
     "AbandonAccount",
     "AcatsPositionV2",
+    "AcatsPositionV2TradingInstrumentDescription",
     "Account",
     "AccountAttributes",
     "AccountAttributesParent",
@@ -11662,8 +11871,10 @@ __all__ = [
     "QueryIRAContributions",
     "QueryIRAContributionsResponse",
     "QueryIRAContributionsResult",
+    "QueryIRAContributionsResultContributionsItem",
     "QueryRecentInstructionResponse",
     "QueryRecentInstructionResult",
+    "QueryRecentInstructionResultInstructionHistory",
     "QueryRecentInstructions",
     "QueryRecentInstructionsTransactionHistory",
     "QueryRecentRecurringEventResponse",
@@ -11807,7 +12018,9 @@ __all__ = [
     "TradesResponse",
     "TradesResponseItem",
     "TradingInstrumentRef",
+    "TradingInstrumentRefTradingInstrumentDescription",
     "TradingInstrumentV2",
+    "TradingInstrumentV2TradingInstrumentDescription",
     "TradingLimits",
     "TradingPermission",
     "TradingSchedule",

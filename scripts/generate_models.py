@@ -353,6 +353,31 @@ def _is_int(values: tuple) -> bool:
     return all(isinstance(v, int) and not isinstance(v, bool) for v in values)
 
 
+def _has_shape(branch: dict) -> bool:
+    if "$ref" in branch or "enum" in branch or "properties" in branch:
+        return True
+    if "additionalProperties" in branch:
+        return True
+    return branch.get("type") not in (None, "object")
+
+
+def _branch_properties(schema: dict) -> tuple[dict, set[str]]:
+    """Properties and required names declared in allOf/oneOf/anyOf branches."""
+    props: dict = {}
+    required: set[str] = set()
+    for key in ("allOf", "oneOf", "anyOf"):
+        for branch in schema.get(key) or []:
+            if "$ref" in branch:
+                continue
+            branch_props = branch.get("properties")
+            if not isinstance(branch_props, dict) or not branch_props:
+                continue
+            props.update(branch_props)
+            if key == "allOf":
+                required.update(branch.get("required") or [])
+    return props, required
+
+
 def py_type(  # noqa: PLR0911, PLR0912
     schema: dict, ctx: RenderCtx, class_name: str, prop_name: str
 ) -> str:
@@ -378,9 +403,35 @@ def py_type(  # noqa: PLR0911, PLR0912
         return "float"
     if kind == "string":
         return "str"
+    all_of = schema.get("allOf")
+    if isinstance(all_of, list):
+        meaningful = [b for b in all_of if _has_shape(b)]
+        if len(meaningful) == 1 and not schema.get("properties"):
+            return py_type(meaningful[0], ctx, class_name, prop_name)
+        props, required = _branch_properties(schema)
+        props.update(schema.get("properties") or {})
+        if props:
+            merged = {
+                "type": "object",
+                "properties": props,
+                "required": sorted(required),
+            }
+            name = ctx.extract(merged, class_name, prop_name)
+            ctx.add_dep(name)
+            return name
+        types = [py_type(branch, ctx, class_name, prop_name) for branch in meaningful]
+        return " | ".join(dict.fromkeys(types)) if types else "Any"
     props = schema.get("properties")
     if isinstance(props, dict) and props:
-        name = ctx.extract(schema, class_name, prop_name)
+        merged_schema = schema
+        branch_props, branch_required = _branch_properties(schema)
+        if branch_props:
+            merged_schema = {
+                "type": "object",
+                "properties": {**branch_props, **props},
+                "required": sorted({*(schema.get("required") or []), *branch_required}),
+            }
+        name = ctx.extract(merged_schema, class_name, prop_name)
         ctx.add_dep(name)
         return name
     branches = schema.get("oneOf") or schema.get("anyOf")
@@ -431,19 +482,18 @@ def _field_line(ctx: RenderCtx, prop: str, schema: dict, required: bool) -> str:
     return _emit(name, type_str, " | None = None")
 
 
+def model_names(spec: dict) -> dict[str, str]:
+    """Map every schema key to the model/alias name the generator emits."""
+    ctx = RenderCtx(spec)
+    _prepare(ctx)
+    return dict(ctx.key_names)
+
+
 def _render_class(ctx: RenderCtx, name: str, schema: dict) -> str | None:
     base = ctx.bases.get(name)
     if base:
         ctx.add_dep(base)
-    props: dict = {}
-    required: set[str] = set()
-    all_of = schema.get("allOf")
-    if isinstance(all_of, list) and base is None and not schema.get("properties"):
-        for branch in all_of:
-            if "$ref" in branch:
-                continue
-            props.update(branch.get("properties") or {})
-            required.update(branch.get("required") or [])
+    props, required = _branch_properties(schema)
     body_props = schema.get("properties")
     if isinstance(body_props, dict):
         props.update(body_props)

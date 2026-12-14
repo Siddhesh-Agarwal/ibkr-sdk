@@ -125,18 +125,23 @@ class TestPortfolioAPI:
             responses.GET,
             "https://api.ibkr.com/v1/api/portfolio/DU123456/summary",
             json={
-                "accountcode": "DU123456",
-                "accounttype": "CASH",
-                "netliquidation": 50000,
-                "currency": "USD",
+                "accountcode": {"amount": 123456, "isNull": False},
+                "accounttype": {"amount": 3},
+                "netliquidation": {"amount": 50000, "currency": 1},
             },
             status=HTTPStatus.OK,
         )
         client = IBKRClient()
         summary = client.portfolio.summary("DU123456")
-        assert summary.accountcode == "DU123456"
-        assert summary.accounttype == "CASH"
-        assert summary.netliquidation == 50000
+        accountcode = summary.accountcode
+        accounttype = summary.accounttype
+        netliquidation = summary.netliquidation
+        assert accountcode is not None
+        assert accounttype is not None
+        assert netliquidation is not None
+        assert accountcode.amount == 123456
+        assert accounttype.amount == 3
+        assert netliquidation.amount == 50000
 
 
 class TestOrdersAPI:

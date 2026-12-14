@@ -194,15 +194,17 @@ class TestPortfolioSummary:
     def test_from_example(self):
         summary = PortfolioSummary.model_validate(
             {
-                "accountcode": "DU123456",
-                "accounttype": "CASH",
-                "netliquidation": 50000,
-                "currency": "USD",
+                "accountcode": {"amount": 123456, "isNull": False},
+                "netliquidation": {"amount": 50000, "currency": 1},
             }
         )
-        assert summary.accountcode == "DU123456"
-        assert summary.accounttype == "CASH"
-        assert summary.netliquidation == 50000
+        accountcode = summary.accountcode
+        netliquidation = summary.netliquidation
+        assert accountcode is not None
+        assert netliquidation is not None
+        assert accountcode.amount == 123456
+        assert accountcode.is_null is False
+        assert netliquidation.amount == 50000
 
     def test_minimal(self):
         summary = PortfolioSummary()
