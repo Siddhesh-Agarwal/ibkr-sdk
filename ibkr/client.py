@@ -5,15 +5,23 @@ from pydantic import TypeAdapter
 
 from ibkr.auth import AuthHandler
 from ibkr.exceptions import IBKRAPIError
-from ibkr.models.account import AccountAttributes, AccountSummaryResponse
-from ibkr.models.contract import ContractInfo
-from ibkr.models.fa import FAModelAccountsDetails, ModelPositionResponse
-from ibkr.models.fyi import FyiSettingsItem, NotificationItem
-from ibkr.models.ledger import LedgerResponse
-from ibkr.models.marketdata import IserverSnapshot
-from ibkr.models.orders import LiveOrdersResponse, OrderDetail
-from ibkr.models.portfolio import IndividualPosition
-from ibkr.models.scanner import IserverScannerParams, IserverScannerRunResponse
+from ibkr.models.schema import (
+    AccountAttributes,
+    ContractInfo,
+    FyiSettings,
+    GetAccountsInModel,
+    IndividualPosition,
+    IserverScannerParams,
+    IserverScannerRunResponse,
+    IserverSnapshot,
+    Ledger,
+    LiveOrdersResponse,
+    ModelPositionResponse,
+    Notifications,
+    OrderStatus,
+    PortfolioSummary,
+    SecdefSearchResponse,
+)
 
 
 class PortfolioAPI:
@@ -29,13 +37,13 @@ class PortfolioAPI:
         data = self.client._get(f"/v1/api/portfolio/{account_id}/positions/{page_id}")
         return TypeAdapter(list[IndividualPosition]).validate_json(data)
 
-    def ledger(self, account_id: str) -> LedgerResponse:
+    def ledger(self, account_id: str) -> Ledger:
         data = self.client._get(f"/v1/api/portfolio/{account_id}/ledger")
-        return LedgerResponse.model_validate_json(data)
+        return TypeAdapter(Ledger).validate_json(data)
 
-    def summary(self, account_id: str) -> AccountSummaryResponse:
+    def summary(self, account_id: str) -> PortfolioSummary:
         data = self.client._get(f"/v1/api/portfolio/{account_id}/summary")
-        return AccountSummaryResponse.model_validate_json(data)
+        return PortfolioSummary.model_validate_json(data)
 
 
 class OrdersAPI:
@@ -53,11 +61,11 @@ class OrdersAPI:
         data = self.client._get("/v1/api/iserver/account/orders", params=params)
         return LiveOrdersResponse.model_validate_json(data)
 
-    def get_order(self, account_id: str, order_id: str) -> OrderDetail:
+    def get_order(self, account_id: str, order_id: str) -> OrderStatus:
         data = self.client._get(
             f"/v1/api/iserver/account/{account_id}/order/{order_id}"
         )
-        return OrderDetail.model_validate_json(data)
+        return OrderStatus.model_validate_json(data)
 
 
 class MarketDataAPI:
@@ -66,12 +74,12 @@ class MarketDataAPI:
 
     def snapshot(
         self, conids: list[int], fields: list[str] | None = None
-    ) -> list[IserverSnapshot]:
+    ) -> IserverSnapshot:
         payload: dict[str, list[int] | list[str]] = {"conids": conids}
         if fields:
             payload["fields"] = fields
         data = self.client._post("/v1/api/iserver/marketdata/snapshot", json=payload)
-        return TypeAdapter(list[IserverSnapshot]).validate_json(data)
+        return TypeAdapter(IserverSnapshot).validate_json(data)
 
     def history(
         self, conid: int, period: str, bar: str = "1 min", outside_rth: bool = False
@@ -91,13 +99,10 @@ class ContractAPI:
     def __init__(self, client: "IBKRClient"):
         self.client = client
 
-    def search(self, symbol: str, sec_type: str = "STK") -> list[ContractInfo]:
+    def search(self, symbol: str, sec_type: str = "STK") -> SecdefSearchResponse:
         payload = {"symbol": symbol, "secType": sec_type}
         data = self.client._post("/v1/api/iserver/secdef/search", json=payload)
-        json_data = json.loads(data)
-        return TypeAdapter(list[ContractInfo]).validate_json(
-            json_data.get("contracts", [])
-        )
+        return TypeAdapter(SecdefSearchResponse).validate_json(data)
 
     def info(self, conid: int) -> ContractInfo:
         data = self.client._get(f"/v1/api/iserver/contract/{conid}/info")
@@ -112,18 +117,18 @@ class ScannerAPI:
         data = self.client._get("/v1/api/iserver/scanner/params")
         return IserverScannerParams.model_validate_json(data)
 
-    def run(self, scanner_request: dict) -> list[IserverScannerRunResponse]:
+    def run(self, scanner_request: dict) -> IserverScannerRunResponse:
         data = self.client._post("/v1/api/iserver/scanner/run", json=scanner_request)
-        return TypeAdapter(list[IserverScannerRunResponse]).validate_json(data)
+        return IserverScannerRunResponse.model_validate_json(data)
 
 
 class FAAPI:
     def __init__(self, client: "IBKRClient"):
         self.client = client
 
-    def account_details(self) -> FAModelAccountsDetails:
+    def account_details(self) -> GetAccountsInModel:
         data = self.client._get("/v1/api/fa/model/accounts-details")
-        return FAModelAccountsDetails.model_validate_json(data)
+        return GetAccountsInModel.model_validate_json(data)
 
     def positions(self, model: str) -> ModelPositionResponse:
         data = self.client._get("/v1/api/fa/model/positions", params={"model": model})
@@ -134,13 +139,13 @@ class FYIAPI:
     def __init__(self, client: "IBKRClient"):
         self.client = client
 
-    def notifications(self) -> list[NotificationItem]:
+    def notifications(self) -> Notifications:
         data = self.client._get("/v1/api/fyi/notifications")
-        return TypeAdapter(list[NotificationItem]).validate_json(data)
+        return TypeAdapter(Notifications).validate_json(data)
 
-    def settings(self) -> list[FyiSettingsItem]:
+    def settings(self) -> FyiSettings:
         data = self.client._get("/v1/api/fyi/settings")
-        return TypeAdapter(list[FyiSettingsItem]).validate_json(data)
+        return TypeAdapter(FyiSettings).validate_json(data)
 
 
 class IBKRClient:

@@ -1,10 +1,16 @@
-from ibkr.models.account import AccountAttributes, AccountSummaryResponse
-from ibkr.models.fa import FAModelAccountsDetails, ModelPositionResponse
-from ibkr.models.fyi import NotificationItem
-from ibkr.models.ledger import LedgerEntry, LedgerResponse
-from ibkr.models.marketdata import IserverSnapshot
-from ibkr.models.orders import LiveOrdersResponse, Order, OrderDetail
-from ibkr.models.portfolio import IndividualPosition
+from pydantic import TypeAdapter
+
+from ibkr.models.enums import IsEventTradingEnum
+from ibkr.models.schema import (
+    AccountAttributes,
+    IndividualPosition,
+    IserverSnapshot,
+    Ledger,
+    LiveOrdersResponse,
+    Order,
+    OrderStatus,
+    PortfolioSummary,
+)
 
 
 class TestAccountAttributes:
@@ -24,7 +30,7 @@ class TestAccountAttributes:
             "id": "DU123456",
             "type": "DEMO",
         }
-        acct = AccountAttributes(**account_example)
+        acct = AccountAttributes.model_validate(account_example)
         assert acct.account_id == "DU123456"
         assert acct.currency == "USD"
         assert acct.account_title == "John Smith, LLC"
@@ -130,7 +136,7 @@ class TestLiveOrdersResponse:
     def test_empty_orders(self):
         response = LiveOrdersResponse()
         assert response.orders == []
-        assert response.snapshot is False
+        assert response.snapshot is None
 
 
 class TestOrder:
@@ -150,197 +156,87 @@ class TestOrder:
         assert order.order_type == "LMT"
         assert order.price == "150.00"
 
-    def test_order_with_optional_fields(self):
-        order_data = {
-            "account": "DU123456",
-            "avgPrice": "149.50",
-            "filledQuantity": "50",
-            "remainingQuantity": "50",
-            "secType": "STK",
-            "timeInForce": "GTC",
-            "totalSize": "100",
-        }
-        order = Order.model_validate(order_data)
-        assert order.filled_quantity == "50"
-        assert order.time_in_force == "GTC"
+    def test_enum_accepts_value_outside_the_spec(self):
+        order = Order.model_validate({"isEventTrading": "N", "supportsTaxOpt": "N"})
+        assert order.is_event_trading == "N"
+        assert isinstance(order.is_event_trading, IsEventTradingEnum)
 
 
 class TestIserverSnapshot:
     def test_snapshot_parsing(self):
-        snapshot_data = {
-            "conidEx": "123456--NASDAQ",
-            "conid": 123456,
-            "field_6509": "155.50",
-            "_updated": 1234567890,
-            "field_6119": "155.50",
-            "server_id": "12345",
-            "MD_Field": {
-                "31": "155.50",
-                "32": "155.50",
-                "33": "155.50",
-                "34": "155.50",
-            },
-        }
-        snapshot = IserverSnapshot.model_validate(snapshot_data)
-        assert snapshot.conid == 123456
-        assert snapshot.server_id == "12345"
+        snapshot_data = [
+            {
+                "conidEx": "123456--NASDAQ",
+                "conid": 123456,
+                "field_6509": "155.50",
+                "_updated": 1234567890,
+                "field_6119": "155.50",
+                "server_id": "12345",
+                "MD_Field": {
+                    "31": "155.50",
+                    "32": "155.50",
+                    "33": "155.50",
+                    "34": "155.50",
+                },
+            }
+        ]
+        snapshots = TypeAdapter(IserverSnapshot).validate_python(snapshot_data)
+        assert len(snapshots) == 1
+        assert snapshots[0].conid == 123456
+        assert snapshots[0].server_id == "12345"
+        assert snapshots[0].updated == 1234567890
 
     def test_empty_snapshot(self):
-        snapshot = IserverSnapshot()
-        assert snapshot.conid is None
+        assert TypeAdapter(IserverSnapshot).validate_python([]) == []
 
 
-class TestAccountSummaryResponse:
-    def test_account_summary_with_cash_balances(self):
-        summary_data = {
-            "accountType": "CASH",
-            "status": "ACTIVE",
-            "balance": 100000,
-            "SMA": 50000,
-            "buyingPower": 200000,
-            "availableFunds": 75000,
-            "excessLiquidity": 80000,
-            "netLiquidationValue": 100000,
-            "equityWithLoanValue": 100000,
-            "regTLoan": 0,
-            "securitiesGVP": 95000,
-            "totalCashValue": 100000,
-            "accruedInterest": 100,
-            "regTMargin": 0,
-            "initialMargin": 25000,
-            "maintenanceMargin": 20000,
-            "cashBalances": [
-                {"currency": "USD", "balance": 80000, "settledCash": 80000},
-                {"currency": "EUR", "balance": 20000, "settledCash": 20000},
-            ],
-        }
-        summary = AccountSummaryResponse.model_validate(summary_data)
-        assert summary.account_type == "CASH"
-        assert len(summary.cash_balances) == 2
-        assert summary.cash_balances[0].currency == "USD"
+class TestPortfolioSummary:
+    def test_from_example(self):
+        summary = PortfolioSummary.model_validate(
+            {
+                "accountcode": {"amount": 123456, "isNull": False},
+                "netliquidation": {"amount": 50000, "currency": 1},
+            }
+        )
+        accountcode = summary.accountcode
+        netliquidation = summary.netliquidation
+        assert accountcode is not None
+        assert netliquidation is not None
+        assert accountcode.amount == 123456
+        assert accountcode.is_null is False
+        assert netliquidation.amount == 50000
 
-    def test_account_summary_minimal(self):
-        summary = AccountSummaryResponse()
-        assert summary.cash_balances == []
+    def test_minimal(self):
+        summary = PortfolioSummary()
+        assert summary.accountcode is None
 
 
-class TestLedgerEntry:
-    def test_ledger_entry_model_validate(self):
-        data = {
-            "acctcode": "DU123456",
-            "cashbalance": 1000.0,
-            "commoditymarketvalue": 500.0,
-            "currency": "USD",
-            "key": "LedgerList",
-            "netliquidationvalue": 50000.0,
-            "realizedpnl": 100.0,
-            "stockmarketvalue": 10000.0,
-            "unrealizedpnl": 500.0,
-        }
-        entry = LedgerEntry.model_validate(data)
-        assert entry.acctcode == "DU123456"
-        assert entry.currency == "USD"
-
-
-class TestLedgerResponse:
-    def test_ledger_response_dict_parsing(self):
+class TestLedger:
+    def test_currency_keyed_dict_parsing(self):
         data = {
             "USD": {
                 "acctcode": "DU123456",
                 "cashbalance": 1000.0,
                 "currency": "USD",
-                "key": "LedgerList",
                 "netliquidationvalue": 50000.0,
-            }
+            },
+            "EUR": {"acctcode": "DU123456", "cashbalance": 5.0, "currency": "EUR"},
         }
-        resp = LedgerResponse.model_validate(data)
-        assert "USD" in resp.entries
+        ledger = TypeAdapter(Ledger).validate_python(data)
+        assert set(ledger) == {"USD", "EUR"}
+        assert ledger["USD"].cashbalance == 1000.0
+        assert ledger["EUR"].currency == "EUR"
 
 
-class TestOrderDetail:
-    def test_order_detail_model_validate(self):
+class TestOrderStatus:
+    def test_from_example(self):
         data = {
-            "acct": "U1234567",
-            "exchange": "IDEALPRO",
-            "conidex": "15016138@IDEALPRO",
+            "order_id": 1370093238,
+            "order_status": "Filled",
             "conid": 15016138,
             "account": "DU4355398",
-            "orderId": 1370093238,
-            "status": "Filled",
         }
-        order = OrderDetail.model_validate(data)
-        assert order.acct == "U1234567"
+        order = OrderStatus.model_validate(data)
+        assert order.order_id == 1370093238
+        assert order.order_status == "Filled"
         assert order.conid == 15016138
-
-
-class TestFAModelAccountsDetails:
-    def test_fa_model_accounts_details(self):
-        data = {
-            "accountInfoList": [
-                {
-                    "account": "DUN884097",
-                    "accountImbalance": "0.904036",
-                    "alias": "",
-                    "baseCcyAccount": "USD",
-                    "costBasis": "0",
-                    "exchangeRate": 1.0,
-                    "nlv": "0",
-                    "numInstrumentsOutsideRange": 2,
-                    "unrealizedPnL": "0",
-                }
-            ],
-            "baseCcyMaster": "USD",
-            "model": "MCPAPI01",
-            "reqID": 131,
-        }
-        result = FAModelAccountsDetails.model_validate(data)
-        assert result.model == "MCPAPI01"
-        assert len(result.account_info_list) == 1
-
-
-class TestModelPositionResponse:
-    def test_model_position_response(self):
-        data = {
-            "cash": [
-                {"actual": 0, "ccy": "USD", "exchangeRate": 1, "mv": 0, "target": 0.096}
-            ],
-            "mismatched": False,
-            "model": "MCPAPI01",
-            "nlv": 0.0,
-            "positionList": [
-                {
-                    "actual": "0",
-                    "ccy": "USD",
-                    "conid": 268084,
-                    "instrument": "CSCO",
-                    "mv": "0",
-                    "position": "0",
-                    "target": "0.432",
-                }
-            ],
-            "positionTs": 1769614805464,
-            "reqID": 540607,
-            "stkOnly": True,
-            "subscriptionStatus": 1,
-            "totalDlv": 0.0,
-            "totalMv": 0.0,
-        }
-        result = ModelPositionResponse.model_validate(data)
-        assert result.model == "MCPAPI01"
-        assert len(result.position_list) == 1
-
-
-class TestNotificationItem:
-    def test_notification_item(self):
-        data = {
-            "R": "0",
-            "D": "1710847062.0",
-            "MS": "FYI: Changes in Analyst Ratings",
-            "MD": "<html>Notification content</html>",
-            "ID": "2024031947509444",
-            "HT": 0,
-            "FC": "PF",
-        }
-        item = NotificationItem.model_validate(data)
-        assert item.ms == "FYI: Changes in Analyst Ratings"
-        assert item.id == "2024031947509444"

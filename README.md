@@ -46,15 +46,14 @@ ibkr/
 ├── exceptions.py    # Custom exceptions
 ├── types.py         # Enums
 └── models/          # Pydantic models
-    ├── account.py
-    ├── portfolio.py
-    ├── orders.py
-    ├── marketdata.py
-    ├── contract.py
-    ├── scanner.py
-    ├── fa.py
-    └── fyi.py
+    ├── enums.py     # Every StrEnum / IntEnum from the spec
+    └── schema.py    # Every request/response model
 ```
+
+`enums.py` and `schema.py` are generated once from `swagger.json` by
+`scripts/generate_models.py` and maintained by hand afterwards. Run
+`uv run python scripts/generate_models.py --check` to see whether they still
+match the spec.
 
 ## API Classes
 
